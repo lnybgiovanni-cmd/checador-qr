@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f3a5f">
+<title>Checar asistencia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--c1:#1f3a5f;--c2:#e4572e;--ink:#14223a;--muted:#5d6a7e;--line:#e1e6ee;--bg:#f3f5f9;
+    --ok:#1c7c4a;--ok-s:#e6f4ec;--warn:#b35c00;--warn-s:#fdf0e1;--bad:#b3261e;--bad-s:#fbe9e8;--info-s:#e7edf7}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  .top{background:var(--c1);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 18px 18px;display:flex;align-items:center;gap:12px;position:relative;overflow:hidden}
+  .top:after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--c2)}
+  .logo{width:52px;height:52px;border-radius:50%;background:#fff;flex:none;display:grid;place-items:center;overflow:hidden;color:var(--c1);font-weight:800;font-size:19px}
+  .logo img{width:100%;height:100%;object-fit:contain;padding:4px}
+  .top h1{font-size:19px;margin:0;line-height:1.2}
+  .top .sub{font-size:13px;opacity:.85}
+  main{max-width:460px;margin:0 auto;padding:16px 14px calc(24px + env(safe-area-inset-bottom))}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px 20px;text-align:center}
+  .icon{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;margin:0 auto 14px;font-size:46px;font-weight:800}
+  .ok .icon{background:var(--ok-s);color:var(--ok)} .warn .icon{background:var(--warn-s);color:var(--warn)}
+  .bad .icon{background:var(--bad-s);color:var(--bad)} .info .icon{background:var(--info-s);color:var(--c1)}
+  .titulo{font-weight:800;letter-spacing:.04em;font-size:17px;margin-bottom:4px}
+  .ok .titulo{color:var(--ok)} .warn .titulo{color:var(--warn)} .bad .titulo{color:var(--bad)} .info .titulo{color:var(--c1)}
+  .fecha{color:var(--muted);font-size:14px;margin-bottom:14px}
+  .nombre{font-size:20px;font-weight:700;margin:6px 0}
+  .grande{font-size:60px;font-weight:800;letter-spacing:.02em;line-height:1.1;margin:6px 0 10px;font-variant-numeric:tabular-nums}
+  .linea{color:#3d4a5e;font-size:16px;margin:6px 0;line-height:1.45}
+  .lugar{display:inline-block;margin-top:10px;background:var(--bg);border-radius:999px;padding:6px 12px;font-size:14px;color:var(--muted)}
+  .btn{display:block;width:100%;border:none;border-radius:14px;padding:17px;font:inherit;font-size:18px;font-weight:800;cursor:pointer;margin-top:16px;background:var(--c1);color:#fff}
+  .btn.sec{background:#fff;color:var(--c1);border:2px solid var(--c1);font-size:16px;padding:13px}
+  .btn:disabled{opacity:.55}
+  .gps{margin-top:14px;font-size:14px;color:var(--muted)}
+  .gps b{color:var(--ink)}
+  .spin{width:44px;height:44px;border:4px solid var(--line);border-top-color:var(--c1);border-radius:50%;margin:10px auto 16px;animation:g 1s linear infinite}
+  @keyframes g{to{transform:rotate(360deg)}}
+  .ayuda{text-align:left;background:var(--bg);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px;line-height:1.5;color:#3d4a5e}
+  .ayuda b{color:var(--ink)}
+  .pie{text-align:center;color:#8a96a8;font-size:12px;margin-top:16px}
+</style>
+</head>
+<body>
+<header class="top"><div class="logo" id="logo"></div><div><h1 id="empresa">Checador de asistencia</h1><div class="sub">Registro de entrada y salida</div></div></header>
+<main id="app"><div class="card info"><div class="spin"></div><div class="linea">Cargando…</div></div></main>
+<script>
+(() => {
+  "use strict";
+  const API = "https://xaqovwtqjswqdkjdzlek.supabase.co/functions/v1/demo-api";
+  const app = document.getElementById('app');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const dist = m => m == null ? '' : (m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m');
+  const dur = m => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+  const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+
+  // identificador de este celular (se guarda en el navegador)
+  function dispositivo() {
+    let t = ls.get('demo_dev');
+    if (!t || !/^[A-Za-z0-9_-]{40,60}$/.test(t)) {
+      const b = new Uint8Array(32); crypto.getRandomValues(b);
+      t = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      ls.set('demo_dev', t);
+    }
+    return t;
+  }
+  function aplicarMarca(m) {
+    if (!m) return;
+    ls.set('demo_marca', JSON.stringify(m));
+    const r = document.documentElement.style;
+    if (m.color1) { r.setProperty('--c1', m.color1); document.querySelector('meta[name=theme-color]').content = m.color1; }
+    if (m.color2) r.setProperty('--c2', m.color2);
+    document.getElementById('empresa').textContent = m.empresa || 'Checador de asistencia';
+    document.title = `Checar · ${m.empresa || ''}`;
+    const lg = document.getElementById('logo');
+    if (m.logo) lg.innerHTML = `<img src="${esc(m.logo)}" alt="">`;
+    else lg.textContent = String(m.empresa || 'E').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  }
+  try { aplicarMarca(JSON.parse(ls.get('demo_marca') || 'null')); } catch (e) {}
+
+  async function api(body) {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => null);
+    if (!j || !j.ok) throw new Error((j && j.error) || 'Error del servidor');
+    return j;
+  }
+
+  // ---------- ubicación ----------
+  let fix = null, gpsErr = null, watchId = null;
+  function iniciarGPS() {
+    if (!('geolocation' in navigator)) { gpsErr = 'no_soportado'; pintarInicio(); return; }
+    gpsErr = null;
+    watchId = navigator.geolocation.watchPosition(p => {
+      const c = p.coords;
+      if (!fix || c.accuracy <= fix.acc || Date.now() - fix.t > 5000) fix = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, t: Date.now() };
+      gpsErr = null; pintarInicio();
+    }, e => { gpsErr = e.code === 1 ? 'denegado' : e.code === 3 ? 'tiempo' : 'no_disponible'; pintarInicio(); },
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }
+  function detenerGPS() { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
+
+  function ayudaPermiso() {
+    return esIOS
+      ? `<div class="ayuda"><b>Para activar la ubicación en iPhone:</b><br>1. Abre <b>Ajustes → Privacidad y seguridad → Localización</b> y verifica que esté activada.<br>2. En esa misma pantalla entra a <b>Sitios web de Safari</b> (o Chrome) y elige <b>“Al usar la app”</b> con <b>Ubicación exacta</b> activada.<br>3. Regresa aquí y toca <b>Intentar de nuevo</b>.</div>`
+      : `<div class="ayuda"><b>Para activar la ubicación en Android:</b><br>1. Toca el <b>candado</b> junto a la dirección de la página → <b>Permisos → Ubicación → Permitir</b>.<br>2. Verifica que la <b>ubicación del celular</b> esté encendida (desliza desde arriba).<br>3. Toca <b>Intentar de nuevo</b>.</div>`;
+  }
+
+  let enviando = false;
+  function pintarInicio() {
+    if (enviando || resultado) return;
+    let estadoGps;
+    if (gpsErr === 'denegado') estadoGps = `<div class="gps" style="color:var(--bad)"><b style="color:var(--bad)">No diste permiso de ubicación.</b> Sin ella no se puede registrar tu asistencia.</div>${ayudaPermiso()}`;
+    else if (gpsErr === 'no_soportado') estadoGps = `<div class="gps">Este navegador no permite obtener la ubicación.</div>`;
+    else if (gpsErr && !fix) estadoGps = `<div class="gps">No se pudo obtener tu ubicación. Sal a un lugar abierto o activa la ubicación del celular.</div>`;
+    else if (!fix) estadoGps = `<div class="gps">📍 Buscando tu ubicación…</div>`;
+    else estadoGps = `<div class="gps">📍 Ubicación lista · precisión <b>±${Math.round(fix.acc)} m</b>${fix.acc > 150 ? '<br>Si puedes, acércate a una ventana para mejorarla.' : ''}</div>`;
+    app.innerHTML = `<div class="card info"><div class="icon">📍</div><div class="titulo">REGISTRAR ASISTENCIA</div><div class="fecha" id="hoy"></div>
+      <div class="linea">Toca el botón para registrar tu <b>entrada</b> o tu <b>salida</b>. La hora la pone el servidor.</div>
+      <button class="btn" id="btnReg" ${(!fix && !gpsErr) ? 'disabled' : ''}>${fix ? 'Registrar' : gpsErr ? 'Registrar sin ubicación' : 'Esperando ubicación…'}</button>
+      ${gpsErr && gpsErr !== 'no_soportado' ? '<button class="btn sec" id="btnRetry">Intentar de nuevo</button>' : ''}
+      ${estadoGps}</div><div class="pie">Tu ubicación solo se guarda al registrar la entrada o la salida.</div>`;
+    const h = document.getElementById('hoy'); if (h) h.textContent = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()).replace(/^./, c => c.toUpperCase());
+    const b = document.getElementById('btnReg'); if (b) b.onclick = registrar;
+    const r = document.getElementById('btnRetry'); if (r) r.onclick = () => { detenerGPS(); fix = null; iniciarGPS(); pintarInicio(); };
+  }
+
+  let resultado = null;
+  async function registrar() {
+    if (enviando) return;
+    enviando = true;
+    app.innerHTML = `<div class="card info"><div class="spin"></div><div class="linea">Registrando…</div></div>`;
+    try {
+      const j = await api({ accion: 'checar', dev: dispositivo(), lat: fix ? fix.lat : null, lng: fix ? fix.lng : null, acc: fix ? fix.acc : null });
+      aplicarMarca(j.marca);
+      resultado = j; pintarResultado(j);
+      if (j.r && ['entrada', 'salida', 'salida_act', 'ya_entrada', 'ya_salida', 'pendiente'].includes(j.r.estado)) detenerGPS();
+    } catch (e) {
+      resultado = { error: e.message }; pintarResultado(resultado);
+    } finally { enviando = false; }
+  }
+
+  function vista(j) {
+    const r = j.r || {}; const f = (j.fecha || '').replace(/^./, c => c.toUpperCase());
+    const lugar = r.lugar ? `<div class="lugar">📍 ${esc(r.lugar)}${r.distancia != null ? ' · a ' + dist(r.distancia) : ''}</div>` : '';
+    switch (r.estado) {
+      case 'pendiente': return { t: 'info', i: '📱', titulo: 'CELULAR NUEVO', f, grande: r.codigo, lineas: ['Muéstrale este código al encargado para registrar tu celular.', 'Cuando te avise, vuelve a escanear el QR y toca “Registrar”.'] };
+      case 'entrada': return { t: r.retardo > 0 ? 'warn' : 'ok', i: r.retardo > 0 ? '!' : '✓', titulo: 'ENTRADA REGISTRADA', f, nombre: r.nombre, grande: r.hora, lineas: [r.retardo > 0 ? `Retardo de ${r.retardo} min` : 'A tiempo', r.prog_e ? `Horario ${r.prog_e}–${r.prog_s || ''}` : '', 'Al salir, vuelve a escanear.'], extra: lugar };
+      case 'salida': case 'salida_act': return { t: 'ok', i: '✓', titulo: r.estado === 'salida' ? 'SALIDA REGISTRADA' : 'SALIDA ACTUALIZADA', f, nombre: r.nombre, grande: r.hora, lineas: [`Entrada: ${r.entrada}`, `Tiempo trabajado: ${dur(r.minutos)}`], extra: lugar };
+      case 'ya_entrada': return { t: 'info', i: 'i', titulo: 'ENTRADA YA REGISTRADA', f, nombre: r.nombre, grande: r.entrada, lineas: ['Registraste hace menos de 10 minutos; no se tomó como salida.', 'Al salir, vuelve a escanear.'] };
+      case 'ya_salida': return { t: 'info', i: 'i', titulo: 'SALIDA YA REGISTRADA', f, nombre: r.nombre, grande: r.salida, lineas: [`Entrada: ${r.entrada}`, 'Si registras más tarde, se actualiza la salida.'] };
+      case 'fuera_zona': return { t: 'bad', i: '×', titulo: 'FUERA DE LA ZONA', f, nombre: r.nombre, grande: dist(r.distancia), lineas: [`Estás a ${dist(r.distancia)} de ${esc(r.lugar || 'tu lugar de trabajo')}.`, `Solo se puede registrar dentro de ${r.radio} m. Acércate e intenta de nuevo.`], retry: true };
+      case 'precision_baja': return { t: 'warn', i: '!', titulo: 'UBICACIÓN IMPRECISA', f, nombre: r.nombre, grande: `±${r.precision} m`, lineas: ['Tu GPS no es lo bastante preciso para registrar.', 'Activa la ubicación exacta, sal a un lugar abierto o acércate a una ventana e intenta de nuevo.'], retry: true };
+      case 'sin_ubicacion': return { t: 'bad', i: '📍', titulo: 'SIN UBICACIÓN', f, nombre: r.nombre, lineas: ['Para registrar tu asistencia necesitas permitir el acceso a tu ubicación.'], retry: true, ayuda: true };
+      case 'baja': return { t: 'bad', i: '×', titulo: 'NO REGISTRADO', f, nombre: r.nombre, lineas: ['Tu registro está dado de baja. Acude con el encargado.'] };
+      case 'bloqueado': return { t: 'bad', i: '×', titulo: 'CELULAR DESACTIVADO', f, lineas: ['Este celular ya no está autorizado. Acude con el encargado.'] };
+      default: return { t: 'bad', i: '×', titulo: 'NO SE PUDO REGISTRAR', f, lineas: [esc(j.error || 'Hubo un problema de conexión.'), 'Revisa tu internet e intenta de nuevo.'], retry: true };
+    }
+  }
+  function pintarResultado(j) {
+    const v = vista(j);
+    app.innerHTML = `<div class="card ${v.t}"><div class="icon">${v.i}</div><div class="titulo">${v.titulo}</div>${v.f ? `<div class="fecha">${esc(v.f)}</div>` : ''}
+      ${v.nombre ? `<div class="nombre">${esc(v.nombre)}</div>` : ''}${v.grande ? `<div class="grande">${esc(v.grande)}</div>` : ''}
+      ${v.lineas.filter(Boolean).map(l => `<div class="linea">${l}</div>`).join('')}${v.extra || ''}
+      ${v.ayuda ? ayudaPermiso() : ''}
+      ${v.retry ? '<button class="btn" id="btnOtra">Intentar de nuevo</button>' : ''}</div>`;
+    const b = document.getElementById('btnOtra');
+    if (b) b.onclick = () => { resultado = null; if (!watchId) { fix = null; iniciarGPS(); } pintarInicio(); };
+  }
+
+  api({ accion: 'marca' }).then(j => aplicarMarca(j.marca)).catch(() => {});
+  dispositivo();
+  iniciarGPS();
+  pintarInicio();
+})();
+</script>
+</body>
+</html>
