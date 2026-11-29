@@ -141,6 +141,18 @@
   .cf-a{color:#0b2d6b}.cf-b{color:#10b981}
   .p-sup{background:#ede9fe;color:#5b21b6}
   .sup-card{border-left:4px solid var(--accent)}
+  .nt-pasos{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+  .nt-paso{flex:1;min-width:130px;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--bg);color:#7b8798;font-size:13px}
+  .nt-paso span{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#dfe5ee;font-weight:800;flex:none}
+  .nt-paso.actual{background:#eef4ff;color:var(--brand)}.nt-paso.actual span{background:var(--brand);color:#fff}
+  .nt-paso.hecho{color:#047857}.nt-paso.hecho span{background:#10b981;color:#fff}
+  .nt-dia{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer;background:#fff}
+  .nt-qr{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+  .nt-lista{padding-left:20px;line-height:1.7;margin:6px 0 10px}
+  .nt-cods{display:flex;gap:10px;flex-wrap:wrap}
+  .nt-cod{border:2px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;align-items:center;min-width:150px;text-align:center}
+  .nt-cod .cod{font-size:30px;font-weight:800;letter-spacing:3px}
+  .nt-ok{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:12px 14px;font-size:15px;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -443,10 +455,10 @@
     else if (!S.data) {
       html += `<div class="card loading">${S.err ? `<div class="warnbox" style="text-align:left">${esc(S.err)}</div><p><button class="btn" data-act="reload">Reintentar</button></p>` : 'Cargando información…'}</div>`;
     } else {
-      const tabs = [['reporte', 'Reporte quincenal'], ['maestros', `Trabajadores y celulares${pendientes().length ? ` (${pendientes().length})` : ''}`], ['ubicaciones', 'Lugares de trabajo'], ['periodos', 'Vacaciones y permisos'], ['config', 'Código QR y empresa'], ['historial', 'Historial'], ['cuenta', esAdmin() ? 'Administración' : 'Mi contraseña']];
+      const tabs = [['reporte', 'Reporte quincenal'], ['nuevo', '+ Nuevo trabajador'], ['maestros', `Trabajadores y celulares${pendientes().length ? ` (${pendientes().length})` : ''}`], ['ubicaciones', 'Lugares de trabajo'], ['periodos', 'Vacaciones y permisos'], ['config', 'Código QR y empresa'], ['historial', 'Historial'], ['cuenta', esAdmin() ? 'Administración' : 'Mi contraseña']];
       html += `<div class="tabs">${tabs.map(([id, l]) => `<button class="tab ${S.tab === id ? 'on' : ''}" data-act="tab" data-id="${id}">${l}</button>`).join('')}</div>`;
       if (S.err) html += `<div class="warnbox" style="margin-bottom:12px">${esc(S.err)} <button class="btn sm" data-act="reload">Reintentar</button></div>`;
-      html += S.tab === 'ubicaciones' ? viewUbicaciones() : S.tab === 'historial' ? viewHistorial() : S.tab === 'periodos' ? viewPeriodos() : S.tab === 'maestros' ? viewMaestros() : S.tab === 'config' ? viewConfig() : S.tab === 'cuenta' ? viewCuenta() : viewReporte();
+      html += S.tab === 'nuevo' ? viewNuevo() : S.tab === 'ubicaciones' ? viewUbicaciones() : S.tab === 'historial' ? viewHistorial() : S.tab === 'periodos' ? viewPeriodos() : S.tab === 'maestros' ? viewMaestros() : S.tab === 'config' ? viewConfig() : S.tab === 'cuenta' ? viewCuenta() : viewReporte();
     }
     if (S.token && S.data) html += viewMapaModal();
     html += `<footer class="cf-pie"><img src="marca/checaflow-icono.png" alt=""><span>Desarrollado con <b class="cf-a">Checa</b><b class="cf-b">Flow</b> · Control de asistencia digital</span></footer>`;
@@ -508,6 +520,83 @@
       const j = await api('op', { op: 'registro_supervisor', datos: { maestro_id: mid, motivo, ...(geo || {}) } });
       S.busy = false; S.sup = null;
       toast(`✔ ${j.r.tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${j.r.nombre} registrada a las ${j.r.hora}${geo ? '' : ' (sin ubicación)'}`);
+      await cargar(true);
+    } catch (e) { S.busy = false; render(); if (!e.silent) toast(e.message); }
+  }
+  const NT_PASOS = ['Datos del trabajador', 'Escanear el QR', 'Asignar su celular', 'Primera checada'];
+  function ntPasos(n) {
+    return `<div class="nt-pasos">${NT_PASOS.map((t, i) => `<div class="nt-paso ${i + 1 < n ? 'hecho' : i + 1 === n ? 'actual' : ''}"><span>${i + 1 < n ? '✓' : i + 1}</span><b>${t}</b></div>`).join('')}</div>`;
+  }
+  function viewNuevo() {
+    const nt = S.nt || (S.nt = { paso: 1, mid: null });
+    const m = nt.mid ? maestroById(nt.mid) : null;
+    if (nt.paso > 1 && !m) { nt.paso = 1; nt.mid = null; }
+    const hoy = D().hoy;
+    const nombreCorto = m ? esc(m.nombre.split(/\s+/)[0]) : '';
+    let cuerpo = '';
+    if (nt.paso === 1) {
+      const DS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [7, 'Dom']];
+      cuerpo = `<h2>Paso 1 · Datos del trabajador</h2>
+        <p class="muted small" style="margin-top:-6px">Escribe sus datos y su horario. La hora de entrada es la que se usa para calcular los retardos.</p>
+        <form id="fNt" class="editgrid">
+          <label class="f grow" style="min-width:240px">Nombre completo<input type="text" name="nombre" required placeholder="Ej. María López Hernández" autocomplete="off"></label>
+          <label class="f">No. de empleado<input type="text" name="num_empleado" style="width:120px"></label>
+          <label class="f grow" style="min-width:160px">Puesto<input type="text" name="puesto" placeholder="Ej. Ventas"></label>
+          <label class="f">Hora de entrada<input type="time" name="entrada" value="09:00" required></label>
+          <label class="f">Hora de salida<input type="time" name="salida" value="18:00"></label>
+          <label class="f">Fecha de alta<input type="date" name="alta" value="${esc(hoy)}" required></label>
+          ${variosPatrones() ? `<label class="f">Patrón<select name="patron_id">${patronesActivos().map(pt => `<option value="${pt.id}">${esc(nombrePatron(pt))}</option>`).join('')}</select></label>` : ''}
+          <div style="flex-basis:100%"><div class="small" style="font-weight:600;margin-bottom:6px">Días que trabaja</div>
+            <div class="row" style="gap:6px">${DS.map(([v, t]) => `<label class="nt-dia"><input type="checkbox" name="dia" value="${v}" ${v <= 5 ? 'checked' : ''}> ${t}</label>`).join('')}</div></div>
+          <div style="flex-basis:100%"><button class="btn primary" type="submit" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Guardando…' : 'Guardar y continuar →'}</button></div>
+        </form>`;
+    } else if (nt.paso === 2) {
+      cuerpo = `<h2>Paso 2 · Que ${nombreCorto} escanee el código QR</h2>
+        <div class="nt-qr"><div class="qrbox" style="width:220px;height:220px"><canvas id="ntQR" width="220" height="220"></canvas></div>
+        <div><p style="margin-top:0">Pídele al trabajador que, <b>con su propio celular</b>:</p>
+          <ol class="nt-lista">
+            <li>Abra la <b>cámara</b> y apunte al código QR (el cartel impreso o este de la pantalla).</li>
+            <li>Toque el enlace que aparece en la pantalla.</li>
+            <li>Cuando el celular pregunte, toque <b>“Permitir”</b> para compartir su ubicación.</li>
+            <li>Toque el botón <b>“Registrar”</b>.</li>
+            <li>Le aparecerá un <b>código de 4 caracteres</b> en grande (por ejemplo <b>K7P2</b>). Que te lo muestre.</li>
+          </ol>
+          <p class="muted small">No necesita descargar ninguna app ni escribir nada. Enlace directo: <a href="${esc(QR_URL)}" target="_blank" rel="noopener">${esc(QR_URL)}</a></p>
+          <button class="btn primary" data-act="ntPaso" data-v="3">Ya tiene su código →</button></div></div>`;
+    } else if (nt.paso === 3) {
+      const ps = pendientes().slice().sort((a, b) => String(b.creado).localeCompare(String(a.creado)));
+      cuerpo = `<h2>Paso 3 · Asignar el celular de ${nombreCorto}</h2>
+        <p class="muted small" style="margin-top:-6px">Busca el código que aparece en su celular y toca <b>“Es este”</b>. Así el sistema sabrá que ese celular es de ${esc(m.nombre)}.</p>
+        ${ps.length ? `<div class="nt-cods">${ps.map(d => `<div class="nt-cod"><div class="cod">${esc(d.codigo)}</div><div class="small muted">${esc(device(d.ua))}<br>${esc(fmtTs(d.creado))}</div>
+          <button class="btn primary" data-act="ntAsignar" data-id="${esc(d.id)}" ${S.busy ? 'disabled' : ''}>Es este</button></div>`).join('')}</div>`
+          : `<div class="note">Todavía no aparece ningún celular nuevo. Revisa que el trabajador haya tocado <b>“Registrar”</b> y que le haya salido su código, luego toca <b>Buscar de nuevo</b>.</div>`}
+        <div class="row" style="margin-top:12px"><button class="btn" data-act="reload" ${S.loading ? 'disabled' : ''}>${S.loading ? 'Buscando…' : '🔄 Buscar de nuevo'}</button><button class="btn link" data-act="ntPaso" data-v="2">← Volver al paso 2</button></div>`;
+    } else {
+      const val = (D().escaneos || []).filter(x => x.maestro_id === m.id && x.fecha === hoy && x.valido);
+      const cels = D().dispositivos.filter(d => d.maestro_id === m.id);
+      cuerpo = `<h2>Paso 4 · Primera checada</h2>
+        <div class="nt-ok">✅ <b>${esc(m.nombre)}</b> ya está dado de alta${cels.length ? ` con su celular <b>${esc(cels.map(d => d.codigo).join(', '))}</b>` : ''}.</div>
+        ${val.length ? `<p>Su primer registro de hoy ya quedó: <b>entrada a las ${esc(val[0].hora.slice(0, 5))}</b>${val[0].lugar ? ` en ${esc(val[0].lugar)}` : ''}. El escaneo con el que se registró el celular cuenta como su entrada.</p>`
+          : `<p>Pídele que vuelva a escanear el QR y toque <b>“Registrar”</b>: ahora debe aparecerle su nombre y la palabra <b>ENTRADA</b>. Si está fuera del lugar de trabajo, el sistema no lo dejará checar.</p>`}
+        <div class="note small"><b>A partir de ahora</b>, cada día: escanea el QR al llegar (entrada) y al irse (salida). La hora la pone el servidor.<br>
+          Si algún día olvida su celular, usa <b>“Registro por supervisor”</b> en el Reporte quincenal. Si cambia de celular, repite los pasos 2 y 3.</div>
+        <div class="row" style="margin-top:12px"><button class="btn primary" data-act="ntOtro">+ Dar de alta otro trabajador</button><button class="btn" data-act="reload">🔄 Actualizar</button><button class="btn link" data-act="tab" data-id="maestros">Ver lista de trabajadores</button></div>`;
+    }
+    return `<div class="card">${ntPasos(nt.paso)}${cuerpo}</div>`;
+  }
+  async function ntGuardar(f) {
+    if (S.busy) return;
+    const fd = new FormData(f); const g = k => String(fd.get(k) || '').trim();
+    const nombre = g('nombre'); if (!nombre) return toast('Escribe el nombre');
+    const dias = fd.getAll('dia').map(Number).sort();
+    if (!dias.length) return toast('Marca al menos un día de trabajo');
+    S.busy = true; render();
+    try {
+      const j = await api('op', { op: 'maestro_agregar', datos: { nombre, num_empleado: g('num_empleado'), puesto: g('puesto'), entrada: g('entrada'), salida: g('salida'), alta: g('alta'), patron_id: g('patron_id') || 1 } });
+      const mid = j.r && j.r.id;
+      if (mid && dias.join(',') !== '1,2,3,4,5') await api('op', { op: 'maestro_campo', datos: { id: mid, campo: 'dias', valor: dias } });
+      S.busy = false; S.nt = { paso: 2, mid };
+      toast(`${nombre} dado de alta`);
       await cargar(true);
     } catch (e) { S.busy = false; render(); if (!e.silent) toast(e.message); }
   }
@@ -926,7 +1015,7 @@
     const cels = {};
     for (const d of D().dispositivos) if (d.maestro_id) (cels[d.maestro_id] = cels[d.maestro_id] || []).push(d);
     const hoy = D().hoy;
-    const add = `<div class="card"><h2>Agregar trabajador</h2><form id="fAdd" class="editgrid">
+    const add = `<div class="card"><div class="row between"><h2 style="margin:0">Agregar trabajador</h2><button class="btn sm primary" data-act="tab" data-id="nuevo">Usar el paso a paso</button></div><form id="fAdd" class="editgrid" style="margin-top:10px">
         <label class="f grow" style="min-width:200px">Nombre completo<input type="text" name="nombre" required placeholder="Ej. María López Hernández"></label>
         <label class="f">No. de empleado<input type="text" name="num_empleado" style="width:110px"></label>
         <label class="f">Puesto<input type="text" name="puesto" value="" style="width:130px"></label>
@@ -994,6 +1083,7 @@
   function afterRender() {
     const cv = document.getElementById('qrCanvas');
     if (cv) drawQR(cv, QR_URL, 260, 12);
+    const ntq = document.getElementById('ntQR'); if (ntq) drawQR(ntq, QR_URL, 220, 10);
     montarMapaDia(); montarMapaUbic();
   }
 
@@ -1115,6 +1205,9 @@
         navigator.geolocation.getCurrentPosition(pos => { if (S.ubPoner) S.ubPoner(pos.coords.latitude, pos.coords.longitude, true); toast(`Ubicación tomada (±${Math.round(pos.coords.accuracy)} m)`); },
           () => toast('No se pudo obtener tu ubicación. Revisa el permiso de ubicación del navegador.'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
         break;
+      case 'ntPaso': if (S.nt) { S.nt.paso = +b.dataset.v; if (S.nt.paso === 3) cargar(true); render(); } break;
+      case 'ntOtro': S.nt = { paso: 1, mid: null }; render(); window.scrollTo(0, 0); break;
+      case 'ntAsignar': if (S.nt && S.nt.mid) { const m = maestroById(S.nt.mid); if (await op('dispositivo_asignar', { dispositivo_id: id, maestro_id: S.nt.mid }, `Celular asignado a ${m ? m.nombre : 'el trabajador'}`)) { S.nt.paso = 4; render(); } } break;
       case 'supAbrir': S.sup = { mid: '', motivo: '', geo: true }; render(); break;
       case 'supCerrar': S.sup = null; render(); break;
       case 'supMotivo': if (S.sup) { S.sup.motivo = b.dataset.v; render(); } break;
@@ -1230,6 +1323,7 @@
       if (await op('ubicacion_guardar', { id: ed.id || '', nombre: g('nombre'), lat: ed.lat, lng: ed.lng, radio, activo: true }, 'Lugar de trabajo guardado')) { S.ubEdit = null; render(); }
       return;
     }
+    if (f.id === 'fNt') { await ntGuardar(f); return; }
     if (f.id === 'fSup') { await registrarSup(f); return; }
     if (f.id === 'fGps') { await op('config_guardar', { precision_max: parseInt(g('precision_max'), 10) || 150 }, 'Guardado'); return; }
     if (f.id === 'fMarca') {
