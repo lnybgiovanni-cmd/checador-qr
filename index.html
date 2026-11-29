@@ -139,6 +139,8 @@
   .cf-login{text-align:center;margin:18px 0 -10px}.cf-login img{width:min(240px,62vw);height:auto}
   .cf-pie{display:flex;align-items:center;justify-content:center;gap:8px;color:#7b8798;font-size:12px;margin:26px 0 8px}.cf-pie img{width:22px;height:22px}
   .cf-a{color:#0b2d6b}.cf-b{color:#10b981}
+  .p-sup{background:#ede9fe;color:#5b21b6}
+  .sup-card{border-left:4px solid var(--accent)}
 </style>
 </head>
 <body>
@@ -307,7 +309,7 @@
     if (a && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) { S.pendingRender = true; return; }
     render();
   }
-  app.addEventListener('input', e => { if (e.target.id === 'ubRadio' && +e.target.value > 50) { e.target.value = 50; toast('El radio máximo es de 50 metros'); } if (e.target.id === 'ubRadio' && S.ubRadio) S.ubRadio(Math.max(10, Math.min(50, +e.target.value || 50))); if (S.ubEdit && e.target.form && e.target.form.id === 'fUbic' && e.target.name === 'nombre') S.ubEdit.nombre = e.target.value; });
+  app.addEventListener('input', e => { if (e.target.id === 'ubRadio' && +e.target.value > 50) { e.target.value = 50; toast('El radio máximo es de 50 metros'); } if (e.target.id === 'ubRadio' && S.ubRadio) S.ubRadio(Math.max(10, Math.min(50, +e.target.value || 50))); if (S.ubEdit && e.target.form && e.target.form.id === 'fUbic' && e.target.name === 'nombre') S.ubEdit.nombre = e.target.value; if (S.sup && e.target.id === 'supMot') S.sup.motivo = e.target.value; if (S.sup && e.target.form && e.target.form.id === 'fSup' && e.target.name === 'geo') S.sup.geo = e.target.checked; });
   app.addEventListener('focusout', () => setTimeout(() => { if (S.pendingRender) { S.pendingRender = false; render(); } }, 0));
 
   // ---------- acceso al servidor ----------
@@ -456,6 +458,59 @@
       ${S.token ? `<div class="row" style="position:relative;z-index:1"><span class="small" style="opacity:.85">${esc((S.yo && (S.yo.nombre || S.yo.email)) || '')}${esAdmin() ? ' · Administrador' : ''}</span>${S.data ? `<button class="btn sm" data-act="reload" ${S.loading ? 'disabled' : ''}>${S.loading ? 'Actualizando…' : 'Actualizar'}</button>` : ''}<button class="btn sm" data-act="logout">Salir</button></div>` : ''}</div>`;
   }
 
+  const MOTIVOS_SUP = ['Olvidó su celular', 'Celular sin batería', 'Celular descompuesto', 'Sin datos o sin internet', 'Problema con el GPS'];
+  function supDe(mid, k) {
+    const val = (D().escaneos || []).filter(x => x.maestro_id === mid && x.fecha === k && x.valido);
+    return val.map((x, i) => ({ ...x, tipo: i === 0 ? 'Entrada' : 'Salida' })).filter(x => x.origen === 'supervisor');
+  }
+  const supTexto = (mid, k) => supDe(mid, k).map(x => `${x.tipo} ${x.hora.slice(0, 5)} por ${x.registrado_por || '—'}: ${x.motivo || ''}`).join('; ');
+  function cardSupervisor() {
+    const hoy = D().hoy;
+    const ms = maestrosList(false).filter(m => !m.alta || m.alta <= hoy);
+    if (!ms.length) return '';
+    if (!S.sup) return `<div class="card sup-card"><div class="row between"><div><h2 style="margin:0">👤 Registro por supervisor</h2>
+      <div class="muted small">Para quien olvidó su celular o no puede usarlo. Queda en la bitácora con tu nombre y el motivo.</div></div>
+      <button class="btn primary" data-act="supAbrir">Registrar asistencia manual</button></div></div>`;
+    const sel = S.sup.mid ? maestroById(S.sup.mid) : null;
+    let estado = '';
+    if (sel) {
+      const val = (D().escaneos || []).filter(x => x.maestro_id === sel.id && x.fecha === hoy && x.valido);
+      estado = val.length ? `Hoy ya tiene <b>entrada a las ${esc(val[0].hora.slice(0, 5))}</b>${val.length > 1 ? ` y salida a las ${esc(val[val.length - 1].hora.slice(0, 5))}` : ''}. Se registrará su <b>SALIDA</b>.`
+        : `Hoy no tiene registros. Se registrará su <b>ENTRADA</b>.`;
+    }
+    return `<div class="card sup-card"><div class="row between"><h2 style="margin:0">👤 Registro por supervisor</h2><button class="btn sm" data-act="supCerrar">Cancelar</button></div>
+      <p class="muted small" style="margin:4px 0 12px">Registra la entrada o salida de un trabajador que no trae su celular. La hora la pone el servidor (ahora). El movimiento queda en la <b>bitácora de auditoría</b> con tu nombre, el motivo y tu ubicación.</p>
+      <form id="fSup" class="editgrid" style="align-items:flex-end">
+        <label class="f grow" style="min-width:220px">Trabajador<select name="mid" id="supMid" required><option value="">Elige al trabajador…</option>${ms.map(m => `<option value="${esc(m.id)}" ${S.sup.mid === m.id ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('')}</select></label>
+        <label class="f grow" style="min-width:260px">Motivo (obligatorio)<input type="text" name="motivo" id="supMot" required minlength="4" maxlength="300" value="${esc(S.sup.motivo || '')}" placeholder="Ej. olvidó su celular"></label>
+        <div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap">${MOTIVOS_SUP.map(t => `<button type="button" class="btn sm ${S.sup.motivo === t ? 'primary' : ''}" data-act="supMotivo" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+        <label class="row small" style="flex-basis:100%;gap:6px"><input type="checkbox" name="geo" ${S.sup.geo === false ? '' : 'checked'}> Guardar mi ubicación actual como constancia</label>
+        ${estado ? `<div class="note" style="flex-basis:100%">${estado}</div>` : ''}
+        <button class="btn primary" type="submit" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Registrando…' : 'Registrar ahora'}</button>
+      </form></div>`;
+  }
+  function ubicacionSup() {
+    return new Promise(res => {
+      if (!navigator.geolocation) return res(null);
+      navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }), () => res(null), { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+    });
+  }
+  async function registrarSup(f) {
+    if (S.busy) return;
+    const fd = new FormData(f); const mid = String(fd.get('mid') || ''); const motivo = String(fd.get('motivo') || '').trim();
+    if (!mid) return toast('Elige al trabajador');
+    if (motivo.length < 4) return toast('Escribe el motivo');
+    const m = maestroById(mid);
+    if (!confirm(`¿Registrar la asistencia de ${m ? m.nombre : 'este trabajador'} ahora?\nMotivo: ${motivo}\n\nQuedará en la bitácora con tu nombre.`)) return;
+    S.busy = true; render();
+    const geo = fd.get('geo') ? await ubicacionSup() : null;
+    try {
+      const j = await api('op', { op: 'registro_supervisor', datos: { maestro_id: mid, motivo, ...(geo || {}) } });
+      S.busy = false; S.sup = null;
+      toast(`✔ ${j.r.tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${j.r.nombre} registrada a las ${j.r.hora}${geo ? '' : ' (sin ubicación)'}`);
+      await cargar(true);
+    } catch (e) { S.busy = false; render(); if (!e.silent) toast(e.message); }
+  }
   function cardPendientes() {
     const ps = pendientes(); if (!ps.length) return '';
     const ms = maestrosList(false);
@@ -697,7 +752,7 @@
     const g = geoDia(mid, k);
     if (!g.xs.length) return '<span class="muted small">—</span>';
     const pin = x => x && x.lat != null ? `${x.lugar ? esc(x.lugar) + ' · ' : ''}${fmtDist(x.distancia_m)}` : 'sin GPS';
-    return `<button class="btn sm" data-act="verMapa" data-id="${esc(mid)}" data-k="${k}" title="Ver en el mapa">📍 ${g.entrada ? pin(g.entrada) : 'Ver'}</button>${g.rechazos.length ? ` <span class="pill p-bad" title="${esc(g.rechazos.map(x => x.hora.slice(0, 5) + ' ' + x.nota).join('\n'))}">${g.rechazos.length} rechazado${g.rechazos.length > 1 ? 's' : ''}</span>` : ''}`;
+    return `<button class="btn sm" data-act="verMapa" data-id="${esc(mid)}" data-k="${k}" title="Ver en el mapa">📍 ${g.entrada ? pin(g.entrada) : 'Ver'}</button>${g.rechazos.length ? ` <span class="pill p-bad" title="${esc(g.rechazos.map(x => x.hora.slice(0, 5) + ' ' + x.nota).join('\n'))}">${g.rechazos.length} rechazado${g.rechazos.length > 1 ? 's' : ''}</span>` : ''}${supDe(mid, k).length ? ` <span class="pill p-sup" title="${esc(supTexto(mid, k))}">👤 Supervisor</span>` : ''}`;
   }
   function viewMapaModal() {
     if (!S.mapa) return '';
@@ -705,7 +760,7 @@
     return `<div class="modal-bg" data-act="cerrarMapa"><div class="modal" data-stop="1"><div class="row between"><h2 style="margin:0">${esc(m.nombre)} · ${DIAS[d.getDay()]} ${d.getDate()} ${MESES[d.getMonth()]}</h2><button class="btn sm" data-act="cerrarMapa">Cerrar</button></div>
       <div id="mapaDia" class="mapa" style="margin-top:12px"></div>
       <div class="tw" style="margin-top:10px"><table><thead><tr><th>Hora</th><th>Resultado</th><th>Lugar</th><th>Distancia</th><th>Precisión GPS</th><th></th></tr></thead><tbody>
-      ${g.xs.map(x => `<tr><td><b>${esc(x.hora)}</b></td><td>${x.valido ? '<span class="pill p-ok">Registrado</span>' : `<span class="pill ${esGeoRechazo(x.nota) ? 'p-bad' : 'p-mute'}">${esc(x.nota || 'No válido')}</span>`}</td>
+      ${g.xs.map(x => `<tr><td><b>${esc(x.hora)}</b></td><td>${x.valido ? (x.origen === 'supervisor' ? `<span class="pill p-sup">👤 Por supervisor</span><div class="small muted">${esc(x.registrado_por || '')}: ${esc(x.motivo || '')}</div>` : '<span class="pill p-ok">Registrado</span>') : `<span class="pill ${esGeoRechazo(x.nota) ? 'p-bad' : 'p-mute'}">${esc(x.nota || 'No válido')}</span>`}</td>
         <td class="small">${esc(x.lugar || '—')}</td><td class="small">${fmtDist(x.distancia_m) || '—'}</td><td class="small">${x.precision_m != null ? '±' + Math.round(x.precision_m) + ' m' : '—'}</td>
         <td>${x.lat != null ? `<a class="btn sm link" href="https://www.google.com/maps?q=${x.lat},${x.lng}" target="_blank" rel="noopener">Google Maps</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Sin registros.</td></tr>'}
       </tbody></table></div></div></div>`;
@@ -829,7 +884,7 @@
         <td class="num">${r.t.faltas ? `<span class="pill p-bad">${r.t.faltas}</span>` : 0}</td><td class="num hide-sm">${r.t.justificadas}</td>
         <td class="num hide-sm">${r.t.sinSalida}</td><td class="num">${hm(r.t.minutos) || '0:00'}</td><td class="num hide-sm">${hm(r.t.extra) || '0:00'}</td></tr>`).join('')}</tbody></table></div>
       <p class="muted small" style="margin-bottom:0">Horas tomadas del servidor (hora del centro de México). Tolerancia de entrada: ${cfg().tolerancia} min. Las faltas de hoy se cuentan cuando termina el día.</p></div>`;
-    return cardPendientes() + nav + stats + hoyCard + table;
+    return cardPendientes() + cardSupervisor() + nav + stats + hoyCard + table;
   }
 
   function viewDetalle(mid, idx) {
@@ -1005,10 +1060,10 @@
     for (const { m, r } of all) res.push([m.num_empleado || '', m.nombre, m.puesto || '', `${m.entrada || ''}-${m.salida || ''}`, r.t.laborables, r.t.asistencias, r.t.retardos, r.t.minRetardo, r.t.faltas, r.t.justificadas, r.t.sinSalida, r.t.anticipadas, hm(r.t.minutos) || '0:00', hm(r.t.extra) || '0:00', '']);
     res.push([]); res.push(['', '', '', '', '', '', '', '', '', '', '', '', '', 'Firma del patrón o representante:', '']);
     const det = encabezado(p, pt);
-    det.push(['No. empleado', 'Trabajador', 'Fecha', 'Día', 'Entrada programada', 'Salida programada', 'Hora de entrada', 'Hora de salida', 'Horas trabajadas', 'Tiempo extra', 'Estado', 'Entrada registrada (escaneo)', 'Salida registrada (escaneo)', 'Corrección', 'Motivo / justificación', 'Fecha de la corrección', 'Corrigió']);
+    det.push(['No. empleado', 'Trabajador', 'Fecha', 'Día', 'Entrada programada', 'Salida programada', 'Hora de entrada', 'Hora de salida', 'Horas trabajadas', 'Tiempo extra', 'Estado', 'Entrada registrada (escaneo)', 'Salida registrada (escaneo)', 'Corrección', 'Motivo / justificación', 'Fecha de la corrección', 'Corrigió', 'Registro por supervisor']);
     for (const { m, r } of all) for (const d of r.dias) {
       det.push([m.num_empleado || '', m.nombre, d.k, DIAS[parseKey(d.k).getDay()], d.prog, d.progS, d.e, d.s, d.trabajado != null ? hm(d.trabajado) : '', d.extra ? hm(d.extra) : '',
-        d.estado + (d.sinSalida ? ' / sin salida' : '') + (d.anticipada ? ' / salida anticipada' : ''), d.eOrig, d.sOrig, d.ajustado ? 'Sí' : 'No', d.nota, d.ajTs || '', d.ajPor || '']);
+        d.estado + (d.sinSalida ? ' / sin salida' : '') + (d.anticipada ? ' / salida anticipada' : ''), d.eOrig, d.sOrig, d.ajustado ? 'Sí' : 'No', d.nota, d.ajTs || '', d.ajPor || '', supTexto(m.id, d.k)]);
     }
     return { res, det, n: all.length };
   }
@@ -1027,7 +1082,7 @@
     for (const x of partes) {
       const tag = partes.length > 1 ? ' ' + nombrePatron(x.pt) : '';
       const s1 = XLSX.utils.aoa_to_sheet(x.res); s1['!cols'] = [10, 30, 12, 13, 10, 10, 9, 10, 8, 10, 9, 10, 11, 10, 30].map(w => ({ wch: w })); s1['!merges'] = merges;
-      const s2 = XLSX.utils.aoa_to_sheet(x.det); s2['!cols'] = [10, 30, 11, 6, 10, 10, 10, 10, 10, 9, 22, 12, 12, 10, 30, 18].map(w => ({ wch: w })); s2['!merges'] = merges;
+      const s2 = XLSX.utils.aoa_to_sheet(x.det); s2['!cols'] = [10, 30, 11, 6, 10, 10, 10, 10, 10, 9, 22, 12, 12, 10, 30, 18, 18, 45].map(w => ({ wch: w })); s2['!merges'] = merges;
       XLSX.utils.book_append_sheet(wb, s1, hoja('Resumen' + tag));
       XLSX.utils.book_append_sheet(wb, s2, hoja('Entradas' + tag));
     }
@@ -1060,6 +1115,9 @@
         navigator.geolocation.getCurrentPosition(pos => { if (S.ubPoner) S.ubPoner(pos.coords.latitude, pos.coords.longitude, true); toast(`Ubicación tomada (±${Math.round(pos.coords.accuracy)} m)`); },
           () => toast('No se pudo obtener tu ubicación. Revisa el permiso de ubicación del navegador.'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
         break;
+      case 'supAbrir': S.sup = { mid: '', motivo: '', geo: true }; render(); break;
+      case 'supCerrar': S.sup = null; render(); break;
+      case 'supMotivo': if (S.sup) { S.sup.motivo = b.dataset.v; render(); } break;
       case 'quitarLogo': await op('config_guardar', { logo: '' }, 'Logo quitado'); break;
       case 'histMas': await cargarHist(true); break;
       case 'ejemplo': S.indicacion = k; S.prev = null; render(); break;
@@ -1111,6 +1169,7 @@
   });
   app.addEventListener('change', async e => {
     const el = e.target;
+    if (el.id === 'supMid' && S.sup) { S.sup.mid = el.value; const mt = document.getElementById('supMot'); if (mt) S.sup.motivo = mt.value; render(); return; }
     if (el.id === 'ubCoords') { const c = parseCoords(el.value); if (c && S.ubPoner) S.ubPoner(c.lat, c.lng, true); else if (el.value.trim()) toast('No reconocí las coordenadas. Ej.: 24.02770, -104.65320'); return; }
     if (el.id === 'logoFile' && el.files && el.files[0]) { try { S.logoNuevo = await reducirImagen(el.files[0]); toast('Logo listo. Toca “Guardar marca”.'); } catch (_) { toast('No se pudo leer la imagen'); } return; }
     if (el.dataset && el.dataset.asig) { S.asignar[el.dataset.asig] = el.value; return; }
@@ -1171,6 +1230,7 @@
       if (await op('ubicacion_guardar', { id: ed.id || '', nombre: g('nombre'), lat: ed.lat, lng: ed.lng, radio, activo: true }, 'Lugar de trabajo guardado')) { S.ubEdit = null; render(); }
       return;
     }
+    if (f.id === 'fSup') { await registrarSup(f); return; }
     if (f.id === 'fGps') { await op('config_guardar', { precision_max: parseInt(g('precision_max'), 10) || 150 }, 'Guardado'); return; }
     if (f.id === 'fMarca') {
       const datos = { escuela: g('escuela'), color1: g('color1'), color2: g('color2') };
