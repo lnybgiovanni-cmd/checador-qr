@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Checador con GPS · Panel</title>
+<link rel="icon" href="marca/fav.png"><link rel="apple-touch-icon" href="marca/fav.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -132,6 +133,12 @@
   .modal-bg{position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
   .modal{background:#fff;border-radius:14px;max-width:920px;width:100%;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
   img.logoimg{background:#fff}
+
+  .demo-tip{display:inline-block;margin-top:5px;background:rgba(255,255,255,.16);border:1.5px dashed rgba(255,255,255,.7);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+  .demo-tip2{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:9px 12px;font-size:13px;margin:0 0 10px}
+  .cf-login{text-align:center;margin:18px 0 -10px}.cf-login img{width:min(240px,62vw);height:auto}
+  .cf-pie{display:flex;align-items:center;justify-content:center;gap:8px;color:#7b8798;font-size:12px;margin:26px 0 8px}.cf-pie img{width:22px;height:22px}
+  .cf-a{color:#0b2d6b}.cf-b{color:#10b981}
 </style>
 </head>
 <body>
@@ -281,7 +288,7 @@
     razonSocial: c.razon_social || '', rfc: c.rfc || '', registroPatronal: c.registro_patronal || '', domicilio: c.domicilio || '', ips: c.ips_permitidas || [] }; };
   const maestrosList = (incluirBajas = true) => D().maestros.filter(m => incluirBajas || !m.baja).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const maestroById = id => D().maestros.find(m => m.id === id);
-  const marca = () => { const c = (S.data && S.data.config) || S.marca || {}; return { empresa: c.escuela || c.empresa || 'Mi Empresa', logo: c.logo || '', color1: c.color1 || '#1f3a5f', color2: c.color2 || '#e4572e' }; };
+  const marca = () => { const c = (S.data && S.data.config) || S.marca || {}; return { empresa: c.escuela || c.empresa || 'Mi Empresa', logo: c.logo || '', color1: c.color1 || '#1f3a5f', color2: c.color2 || '#e4572e', demo: !!(c.modo_demo || c.demo) }; };
   const iniciales = n => String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'E';
   const logoHtml = () => { const mk = marca(); return mk.logo ? `<img class="logoimg" src="${esc(mk.logo)}" alt="Logo" style="object-fit:contain;padding:4px">` : `<div class="logoimg" style="display:grid;place-items:center;font-weight:800;color:var(--brand);font-size:20px">${esc(iniciales(mk.empresa))}</div>`; };
   const slug = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '_').replace(/^_|_$/g, '') || 'Empresa';
@@ -300,7 +307,7 @@
     if (a && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) { S.pendingRender = true; return; }
     render();
   }
-  app.addEventListener('input', e => { if (e.target.id === 'ubRadio' && S.ubRadio) S.ubRadio(Math.max(20, Math.min(5000, +e.target.value || 150))); if (S.ubEdit && e.target.form && e.target.form.id === 'fUbic' && e.target.name === 'nombre') S.ubEdit.nombre = e.target.value; });
+  app.addEventListener('input', e => { if (e.target.id === 'ubRadio' && +e.target.value > 50) { e.target.value = 50; toast('El radio máximo es de 50 metros'); } if (e.target.id === 'ubRadio' && S.ubRadio) S.ubRadio(Math.max(10, Math.min(50, +e.target.value || 50))); if (S.ubEdit && e.target.form && e.target.form.id === 'fUbic' && e.target.name === 'nombre') S.ubEdit.nombre = e.target.value; });
   app.addEventListener('focusout', () => setTimeout(() => { if (S.pendingRender) { S.pendingRender = false; render(); } }, 0));
 
   // ---------- acceso al servidor ----------
@@ -440,11 +447,12 @@
       html += S.tab === 'ubicaciones' ? viewUbicaciones() : S.tab === 'historial' ? viewHistorial() : S.tab === 'periodos' ? viewPeriodos() : S.tab === 'maestros' ? viewMaestros() : S.tab === 'config' ? viewConfig() : S.tab === 'cuenta' ? viewCuenta() : viewReporte();
     }
     if (S.token && S.data) html += viewMapaModal();
+    html += `<footer class="cf-pie"><img src="marca/checaflow-icono.png" alt=""><span>Desarrollado con <b class="cf-a">Checa</b><b class="cf-b">Flow</b> · Control de asistencia digital</span></footer>`;
     app.innerHTML = html;
     afterRender();
   }
   function hero() {
-    return `<div class="hero"><div class="brandmark">${logoHtml()}<div><h1>${esc(marca().empresa)}</h1><div class="sub">Panel de administración · Checador con GPS</div></div></div>
+    return `<div class="hero"><div class="brandmark">${logoHtml()}<div><h1>${esc(marca().empresa)}</h1><div class="sub">Panel de administración · Checador con GPS</div>${marca().demo ? `<div class="demo-tip">👈 Aquí aparecen el logo y el nombre de <b>tu empresa</b></div>` : ''}</div></div>
       ${S.token ? `<div class="row" style="position:relative;z-index:1"><span class="small" style="opacity:.85">${esc((S.yo && (S.yo.nombre || S.yo.email)) || '')}${esAdmin() ? ' · Administrador' : ''}</span>${S.data ? `<button class="btn sm" data-act="reload" ${S.loading ? 'disabled' : ''}>${S.loading ? 'Actualizando…' : 'Actualizar'}</button>` : ''}<button class="btn sm" data-act="logout">Salir</button></div>` : ''}</div>`;
   }
 
@@ -460,11 +468,12 @@
       </tbody></table></div></div>`;
   }
 
-  function viewLogin() {
+  function viewLogin() { return `<div class="cf-login"><img src="marca/checaflow-logo.png" alt="ChecaFlow · Control de asistencia digital"></div>` + viewLogin0(); }
+  function viewLogin0() {
     if (S.primera) return `<div class="card" style="max-width:440px;margin:30px auto"><h2>Crear la primera cuenta</h2>
       <p class="muted small" style="margin-top:-6px">Solo se hace una vez. Usa el código de configuración que se te entregó.</p>
       <form id="fPrimera" class="editgrid" style="flex-direction:column;align-items:stretch">
-        <label class="f">Código de configuración<input type="text" name="codigo" required autocomplete="off" placeholder="HISP-XXXX-XXXX"></label>
+        <label class="f">Código de configuración<input type="text" name="codigo" required autocomplete="off" placeholder="XXXX-XXXX-XXXX"></label>
         <label class="f">Nombre<input type="text" name="nombre" placeholder="Ej. C.P. Laura Gómez"></label>
         <label class="f">Correo electrónico<input type="email" name="email" required autocomplete="username"></label>
         <label class="f">Contraseña (mínimo 8 caracteres)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
@@ -735,11 +744,11 @@
     const editor = ed ? `<div class="card" style="border-color:var(--brand)"><h2>${ed.id ? 'Editar lugar' : 'Nuevo lugar de trabajo'}</h2>
       <form id="fUbic" class="editgrid">
         <label class="f grow" style="min-width:200px">Nombre<input type="text" name="nombre" value="${esc(ed.nombre || '')}" required placeholder="Ej. Oficina centro"></label>
-        <label class="f">Radio permitido (metros)<input type="number" name="radio" id="ubRadio" min="20" max="5000" value="${ed.radio || 150}" style="width:120px"></label>
+        <label class="f">Radio permitido (metros)<input type="number" name="radio" id="ubRadio" min="10" max="50" value="${Math.min(50, ed.radio || 50)}" style="width:120px"></label>
         <label class="f grow" style="min-width:260px">Coordenadas o enlace de Google Maps<input type="text" name="coords" id="ubCoords" value="${ed.lat != null ? ed.lat.toFixed(6) + ', ' + ed.lng.toFixed(6) : ''}" placeholder="Ej. 24.02770, -104.65320"></label>
         <div class="row"><button class="btn" type="button" data-act="ubMiUbic">📍 Usar mi ubicación actual</button><button class="btn primary" type="submit" ${S.busy ? 'disabled' : ''}>Guardar</button><button class="btn" type="button" data-act="ubCancelar">Cancelar</button></div>
       </form>
-      <p class="muted small">Toca el mapa para colocar el punto, o arrástralo. El círculo es la zona donde se permite checar; un radio de 100 a 200 m funciona bien para la mayoría de los edificios.</p>
+      <p class="muted small">Toca el mapa para colocar el punto, o arrástralo. El círculo es la zona donde se permite checar; el radio máximo es de 50 m. Si el GPS del celular reporta poca precisión, el sistema da un margen extra de hasta 50 m.</p>
       <div id="mapaUbic" class="mapa"></div></div>` : '';
     return `${editor}<div class="card"><div class="row between"><h2 style="margin:0">Lugares de trabajo</h2>${ed ? '' : '<button class="btn primary" data-act="ubNuevo">+ Agregar lugar</button>'}</div>
       <p class="muted small" style="margin:4px 0 12px">Cuando hay lugares activos, solo se registra la entrada o salida si el celular está dentro del radio de alguno. Si está fuera, sin GPS o con GPS muy impreciso, el intento queda en la bitácora como <b>rechazado</b>.</p>
@@ -761,7 +770,7 @@
       ed.lat = lat; ed.lng = lng;
       if (!mk) { mk = window.L.marker([lat, lng], { draggable: true }).addTo(map); mk.on('dragend', () => { const p = mk.getLatLng(); poner(p.lat, p.lng, false); }); }
       else mk.setLatLng([lat, lng]);
-      if (!cc) cc = window.L.circle([lat, lng], { radius: ed.radio || 150, color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e4572e', weight: 2, fillOpacity: .15 }).addTo(map);
+      if (!cc) cc = window.L.circle([lat, lng], { radius: Math.min(50, ed.radio || 50), color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e4572e', weight: 2, fillOpacity: .15 }).addTo(map);
       else cc.setLatLng([lat, lng]);
       const inp = document.getElementById('ubCoords'); if (inp) inp.value = lat.toFixed(6) + ', ' + lng.toFixed(6);
       if (mover) map.setView([lat, lng], 17);
@@ -903,7 +912,7 @@
           <ol class="small" style="padding-left:18px"><li><b>Primera vez:</b> su celular muestra un código de 4 dígitos y tú lo asignas en “Trabajadores y celulares”. No escriben nada.</li><li>Cada vez: el celular pide permiso de <b>ubicación</b> y el trabajador toca <b>“Registrar”</b>. Si está fuera de la zona de un lugar de trabajo, <b>no se registra</b>.</li><li>El primer registro del día es la <b>entrada</b>; el siguiente (10 min o más después), la <b>salida</b>. La hora la pone el servidor.</li></ol>
           <button class="btn primary" data-act="qrpng">Descargar cartel con QR (PNG)</button>
           <div class="muted small" style="margin-top:8px;word-break:break-all">Enlace: <a href="${esc(QR_URL)}" target="_blank" rel="noopener">${esc(QR_URL)}</a></div></div></div></div>
-      <div class="card"><h2>Marca de la empresa</h2><p class="muted small" style="margin-top:-6px">Aparece en el panel, en la pantalla que ven los trabajadores al checar y en el cartel del QR.</p>
+      <div class="card"><h2>Marca de la empresa</h2><p class="muted small" style="margin-top:-6px">Aparece en el panel, en la pantalla que ven los trabajadores al checar y en el cartel del QR.</p>${mk.demo ? `<div class="demo-tip2">💡 Esta es una cuenta de demostración: se muestra la marca ChecaFlow, pero cada empresa pone aquí <b>su propio logo, nombre y colores</b>, y eso es lo que ven sus trabajadores.</div>` : ''}
         <form id="fMarca" class="editgrid">
           <label class="f grow" style="min-width:220px">Nombre de la empresa<input type="text" name="escuela" value="${esc(c.escuela)}" required></label>
           <label class="f">Color principal<input type="color" name="color1" value="${esc(mk.color1)}" style="width:70px;height:38px;padding:2px"></label>
@@ -1040,7 +1049,7 @@
       case 'reload': await cargar(); break;
       case 'verMapa': S.mapa = { mid: id, k }; render(); break;
       case 'cerrarMapa': if (e.target.closest('[data-stop]') && !b.matches('button')) return; S.mapa = null; render(); break;
-      case 'ubNuevo': S.ubEdit = { id: null, nombre: '', radio: 150, lat: null, lng: null }; render(); window.scrollTo(0, 0); break;
+      case 'ubNuevo': S.ubEdit = { id: null, nombre: '', radio: 50, lat: null, lng: null }; render(); window.scrollTo(0, 0); break;
       case 'ubEditar': { const u = ubicaciones().find(x => x.id === id); if (u) { S.ubEdit = { ...u }; render(); window.scrollTo(0, 0); } break; }
       case 'ubCancelar': S.ubEdit = null; render(); break;
       case 'ubQuitar': { const u = ubicaciones().find(x => x.id === id); await op('ubicacion_quitar', { id }, `“${u ? u.nombre : 'Lugar'}” desactivado`); break; }
@@ -1158,7 +1167,7 @@
       const ed = S.ubEdit; if (!ed) return;
       const c = parseCoords(g('coords')); if (c) { ed.lat = c.lat; ed.lng = c.lng; }
       if (ed.lat == null) { toast('Coloca el punto en el mapa, pega coordenadas o usa tu ubicación actual'); return; }
-      const radio = Math.max(20, Math.min(5000, parseInt(g('radio'), 10) || 150));
+      const radio = Math.max(10, Math.min(50, parseInt(g('radio'), 10) || 50));
       if (await op('ubicacion_guardar', { id: ed.id || '', nombre: g('nombre'), lat: ed.lat, lng: ed.lng, radio, activo: true }, 'Lugar de trabajo guardado')) { S.ubEdit = null; render(); }
       return;
     }

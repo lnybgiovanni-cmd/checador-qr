@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1f3a5f">
 <title>Checar asistencia</title>
+<link rel="icon" href="marca/fav.png"><link rel="apple-touch-icon" href="marca/fav.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -40,12 +41,16 @@
   @keyframes g{to{transform:rotate(360deg)}}
   .ayuda{text-align:left;background:var(--bg);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px;line-height:1.5;color:#3d4a5e}
   .ayuda b{color:var(--ink)}
+  .demo-tip{margin:10px auto 0;max-width:460px;background:#ecfdf5;border:1.5px dashed #10b981;color:#065f46;border-radius:12px;padding:8px 12px;font-size:13px;text-align:center}
+  .cf-pie{display:flex;align-items:center;justify-content:center;gap:7px;color:#8a96a8;font-size:12px;margin:18px 0 10px}.cf-pie img{width:20px;height:20px}.cf-a{color:#0b2d6b}.cf-b{color:#10b981}
   .pie{text-align:center;color:#8a96a8;font-size:12px;margin-top:16px}
 </style>
 </head>
 <body>
 <header class="top"><div class="logo" id="logo"></div><div><h1 id="empresa">Checador de asistencia</h1><div class="sub">Registro de entrada y salida</div></div></header>
+<div id="demoTip" class="demo-tip" hidden>👆 Aquí tus trabajadores verán el <b>logo y nombre de tu empresa</b></div>
 <main id="app"><div class="card info"><div class="spin"></div><div class="linea">Cargando…</div></div></main>
+<footer class="cf-pie"><img src="marca/checaflow-icono.png" alt=""><span>con <b class="cf-a">Checa</b><b class="cf-b">Flow</b></span></footer>
 <script>
 (() => {
   "use strict";
@@ -76,6 +81,7 @@
     document.getElementById('empresa').textContent = m.empresa || 'Checador de asistencia';
     document.title = `Checar · ${m.empresa || ''}`;
     const lg = document.getElementById('logo');
+    document.getElementById('demoTip').hidden = !m.demo;
     if (m.logo) lg.innerHTML = `<img src="${esc(m.logo)}" alt="">`;
     else lg.textContent = String(m.empresa || 'E').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
   }
