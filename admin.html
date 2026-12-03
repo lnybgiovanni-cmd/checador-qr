@@ -114,14 +114,17 @@
   }
   function vEmpresas() {
     const d = S.data; if (!d) return '<div class="card">Cargando…</div>';
-    const es = d.empresas.filter(e => !e.es_demo);
+    const es = d.empresas.filter(e => !e.es_demo && !e.principal_id);
+    const todos = d.empresas.filter(e => !e.es_demo);
     const act = es.filter(e => e.estado === 'activa' && e.dias >= 0);
     const porVencer = es.filter(e => e.estado === 'activa' && e.dias >= 0 && e.dias <= 30);
     const f = S.filtro.toLowerCase();
-    const lista = d.empresas.filter(e => !f || (e.nombre + ' ' + e.razon_social + ' ' + e.rfc + ' ' + e.slug).toLowerCase().includes(f));
+    const hijos = id => d.empresas.filter(x => x.principal_id === id);
+    const total = e => e.activos + hijos(e.id).reduce((a, x) => a + x.activos, 0);
+    const lista = d.empresas.filter(e => !e.principal_id && (!f || [e, ...hijos(e.id)].some(x => (x.nombre + ' ' + x.razon_social + ' ' + x.rfc + ' ' + x.slug + ' ' + x.acceso).toLowerCase().includes(f))));
     return `<div class="grid" style="margin-top:14px">
         <div class="stat"><div class="n">${act.length}</div><div class="l">Empresas activas</div></div>
-        <div class="stat"><div class="n">${es.reduce((a, e) => a + e.activos, 0)}</div><div class="l">Trabajadores registrados</div></div>
+        <div class="stat"><div class="n">${todos.reduce((a, e) => a + e.activos, 0)}</div><div class="l">Trabajadores registrados</div></div>
         <div class="stat"><div class="n">${money(d.ingresos_anio)}</div><div class="l">Cobrado en ${String(d.hoy).slice(0, 4)} (sin IVA)</div></div>
         <div class="stat"><div class="n" style="color:${porVencer.length ? 'var(--warn)' : 'var(--navy)'}">${porVencer.length}</div><div class="l">Por vencer en 30 días</div></div>
       </div>
@@ -129,11 +132,12 @@
         <div class="row"><input id="buscar" placeholder="Buscar empresa…" value="${esc(S.filtro)}" style="font:inherit;border:1px solid var(--line);border-radius:9px;padding:7px 10px">
         <button class="btn verde" data-act="nueva">+ Nueva empresa</button></div></div>
       <div class="tw" style="margin-top:10px"><table><thead><tr><th>Empresa</th><th>Plan</th><th>Trabajadores</th><th>Vence</th><th>Estado</th><th>Último registro</th></tr></thead><tbody>
-      ${lista.map(e => { const pct = e.limite ? Math.min(100, Math.round(e.activos / e.limite * 100)) : 0; return `<tr class="click" data-act="ver" data-id="${e.id}">
-        <td><b>${esc(e.nombre)}</b><div class="small muted">${esc(e.razon_social || e.slug)}</div></td>
+      ${lista.map(e => { const t = total(e); const hs = hijos(e.id); const pct = e.limite ? Math.min(100, Math.round(t / e.limite * 100)) : 0; return `<tr class="click" data-act="ver" data-id="${e.id}">
+        <td><b>${esc(e.nombre)}</b><div class="small muted">${esc(e.razon_social || e.slug)}${hs.length ? ` · ${hs.length + 1} accesos` : ''}</div></td>
         <td>${e.limite == null ? 'Ilimitado' : 'Hasta ' + e.limite}</td>
-        <td>${e.activos}${e.limite != null ? ' / ' + e.limite : ''}${e.limite != null ? `<div class="barra ${pct >= 90 ? 'lleno' : ''}"><span style="width:${pct}%"></span></div>` : ''}</td>
-        <td>${e.es_demo ? '—' : fecha(e.vence)}</td><td>${estadoPill(e)}</td><td class="small">${esc(e.ultimo_escaneo ? e.ultimo_escaneo.slice(0, 16) : 'Sin registros')}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">No hay empresas.</td></tr>'}
+        <td>${t}${e.limite != null ? ' / ' + e.limite : ''}${e.limite != null ? `<div class="barra ${pct >= 90 ? 'lleno' : ''}"><span style="width:${pct}%"></span></div>` : ''}</td>
+        <td>${e.es_demo ? '—' : fecha(e.vence)}</td><td>${estadoPill(e)}</td><td class="small">${esc(e.ultimo_escaneo ? e.ultimo_escaneo.slice(0, 16) : 'Sin registros')}</td></tr>`
+        + hs.map(x => `<tr class="click" data-act="ver" data-id="${x.id}"><td style="padding-left:26px">↳ <b>${esc(x.acceso)}</b><div class="small muted">Acceso adicional</div></td><td class="muted small">Comparte plan</td><td>${x.activos}</td><td></td><td></td><td class="small">${esc(x.ultimo_escaneo ? x.ultimo_escaneo.slice(0, 16) : 'Sin registros')}</td></tr>`).join(''); }).join('') || '<tr><td colspan="6" class="muted">No hay empresas.</td></tr>'}
       </tbody></table></div></div>`;
   }
   function selPlan(name, sel, campoPrecio) {
@@ -210,12 +214,15 @@ Cualquier duda, aquí estoy.`;
     if (!e) return vEmpresas();
     const d = S.det;
     const plan = planDe(e.plan_id) || {};
+    const prin = e.principal_id ? S.data.empresas.find(x => x.id === e.principal_id) : null;
+    const hs = S.data.empresas.filter(x => x.principal_id === e.id);
+    const totalAct = e.activos + hs.reduce((a, x) => a + x.activos, 0);
     return `<button class="volver" data-act="lista">← Volver a empresas</button>
-      <div class="card"><div class="row between"><div><h2 style="margin:0">${esc(e.nombre)} ${estadoPill(e)}</h2><div class="muted small">${esc(e.razon_social)}${e.rfc ? ' · RFC ' + esc(e.rfc) : ''}</div></div>
+      <div class="card"><div class="row between"><div><h2 style="margin:0">${esc(e.nombre)}${e.acceso ? ' · ' + esc(e.acceso) : ''} ${prin ? estadoPill(prin) : estadoPill(e)}</h2><div class="muted small">${esc(e.razon_social)}${e.rfc ? ' · RFC ' + esc(e.rfc) : ''}</div></div>
         <div class="row"><a class="btn sm" href="${BASE}?e=${esc(e.slug)}" target="_blank" rel="noopener">Abrir su panel</a><a class="btn sm" href="${BASE}checar.html?e=${esc(e.slug)}" target="_blank" rel="noopener">Página para checar</a></div></div>
         <div class="dl" style="margin-top:14px">
           <div><span>Plan</span>${planTxt(plan)}</div>
-          <div><span>Trabajadores activos</span>${e.activos}${e.limite != null ? ' de ' + e.limite : ''}</div>
+          <div><span>Trabajadores activos</span>${prin ? e.activos + ' en este acceso' : (hs.length ? `${totalAct}${e.limite != null ? ' de ' + e.limite : ''} (todos los accesos)` : e.activos + (e.limite != null ? ' de ' + e.limite : ''))}</div>
           <div><span>Vigencia</span>${e.es_demo ? 'Sin vencimiento' : fecha(e.inicio) + ' al ' + fecha(e.vence) + (e.dias >= 0 ? ` (faltan ${e.dias} días)` : ' (vencida)')}</div>
           <div><span>Último registro</span>${esc(e.ultimo_escaneo || 'Sin registros')}</div>
           <div><span>Contacto</span>${esc(e.contacto_nombre || '—')}<br>${esc(e.contacto_email)} ${esc(e.contacto_tel)}</div>
@@ -223,7 +230,20 @@ Cualquier duda, aquí estoy.`;
         </div>
         ${e.notas ? `<p class="small"><b>Notas:</b> ${esc(e.notas)}</p>` : ''}
       </div>
-      ${e.es_demo ? '' : `<div class="card"><h2>Suscripción</h2>
+      ${prin ? `<div class="card"><h2>Suscripción</h2><p style="margin:0">Este es un acceso adicional de <b>${esc(prin.nombre)}</b>: usa su misma suscripción y su límite de trabajadores. <button class="btn sm" data-act="ver" data-id="${prin.id}">Ver la empresa principal</button></p></div>` : ''}
+      ${!e.es_demo && !prin ? `<div class="card"><h2>Accesos</h2>
+        <p class="muted small" style="margin-top:-6px">Cada acceso tiene su propio panel, trabajadores, código QR y reporte. Todos comparten la suscripción y el límite de trabajadores de la empresa.</p>
+        <div class="tw"><table><thead><tr><th>Acceso</th><th>Trabajadores</th><th>Enlaces</th></tr></thead><tbody>
+          <tr><td><b>Principal</b></td><td>${e.activos}</td><td class="small"><a href="${BASE}?e=${esc(e.slug)}" target="_blank" rel="noopener">Panel</a> · <a href="${BASE}checar.html?e=${esc(e.slug)}" target="_blank" rel="noopener">Checar</a></td></tr>
+          ${hs.map(x => `<tr><td><b>${esc(x.acceso)}</b></td><td>${x.activos}</td><td class="small"><a href="${BASE}?e=${esc(x.slug)}" target="_blank" rel="noopener">Panel</a> · <a href="${BASE}checar.html?e=${esc(x.slug)}" target="_blank" rel="noopener">Checar</a> · <a href="#" data-act="ver" data-id="${x.id}">Detalle</a></td></tr>`).join('')}
+        </tbody></table></div>
+        <form id="fAcceso" class="form" style="margin-top:12px">
+          <label class="f">Nombre del nuevo acceso<input name="acceso" required placeholder="Ej. Estudiantes y personal por horas"></label>
+          <label class="f">Correo del encargado de ese acceso<input type="email" name="email_admin" required></label>
+          <label class="f">Nombre del encargado<input name="nombre_admin"></label>
+          <button class="btn verde">Crear acceso</button>
+        </form></div>` : ''}
+      ${e.es_demo || prin ? '' : `<div class="card"><h2>Suscripción</h2>
         <form id="fRenovar" class="form">
           <label class="f" style="min-width:300px">Renovar un año con el plan${selPlan('ren_plan', e.plan_id, 'renovacion')}</label>
           <label class="f" style="max-width:180px">Monto (sin IVA)<input type="number" step="0.01" min="0" name="monto" id="ren_monto" value="${plan.precio_renovacion || 0}"></label>
@@ -374,6 +394,10 @@ Cualquier duda, aquí estoy.`;
         await op('empresa_plan', { empresa_id: e.id, plan_id: +fd.cp_plan, monto: fd.monto, nota: fd.nota }); toast('Plan actualizado');
       }
       if (f.id === 'fEditar') { await op('empresa_editar', { empresa_id: e.id, ...fd }); toast('Datos guardados'); }
+      if (f.id === 'fAcceso') {
+        const r = await op('acceso_crear', { empresa_id: e.id, acceso: fd.acceso, email_admin: fd.email_admin, nombre_admin: fd.nombre_admin });
+        S.cred = { titulo: `Acceso "${fd.acceso}" creado para ${e.nombre}`, email: r.email, password: r.password, slug: r.slug, empresa: `${e.nombre} (${fd.acceso})`, nombre_admin: fd.nombre_admin, id: r.id }; S.vista = 'cred';
+      }
       if (f.id === 'fCuenta') {
         const r = await op('empresa_cuenta_nueva', { empresa_id: e.id, email: fd.email, nombre: fd.nombre });
         S.cred = { titulo: 'Cuenta nueva en ' + e.nombre, email: r.email, password: r.password, slug: e.slug, empresa: e.nombre, nombre_admin: fd.nombre, id: e.id }; S.vista = 'cred';

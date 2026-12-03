@@ -474,7 +474,7 @@
     afterRender();
   }
   function hero() {
-    return `<div class="hero"><div class="brandmark">${logoHtml()}<div><h1>${esc(marca().empresa)}</h1><div class="sub">Panel de administración · Checador con GPS</div>${marca().demo ? `<div class="demo-tip">👈 Aquí aparecen el logo y el nombre de <b>tu empresa</b></div>` : ''}</div></div>
+    return `<div class="hero"><div class="brandmark">${logoHtml()}<div><h1>${esc(marca().empresa)}</h1><div class="sub">${S.data && S.data.suscripcion && S.data.suscripcion.acceso ? `Acceso: <b>${esc(S.data.suscripcion.acceso)}</b> · ` : ''}Panel de administración · Checador con GPS</div>${marca().demo ? `<div class="demo-tip">👈 Aquí aparecen el logo y el nombre de <b>tu empresa</b></div>` : ''}</div></div>
       ${S.token ? `<div class="row" style="position:relative;z-index:1"><span class="small" style="opacity:.85">${esc((S.yo && (S.yo.nombre || S.yo.email)) || '')}${esAdmin() ? ' · Administrador' : ''}</span>${S.data ? `<button class="btn sm" data-act="reload" ${S.loading ? 'disabled' : ''}>${S.loading ? 'Actualizando…' : 'Actualizar'}</button>` : ''}<button class="btn sm" data-act="logout">Salir</button></div>` : ''}</div>`;
   }
 
@@ -628,6 +628,7 @@
           ${su.limite != null ? `<div class="sub-barra"><span style="width:${pct}%"></span></div>` : ''}</div>
         <div><div class="muted small">Vigente hasta</div><div style="font-size:22px;font-weight:800">${esc(f)}</div><div class="small ${su.estado === 'vencida' ? 'bad' : 'muted'}">${su.estado === 'vencida' ? 'Vencida' : `Faltan ${su.dias} días`}</div></div>
       </div>
+      ${su.accesos > 1 ? `<p class="small" style="margin-bottom:0">${su.acceso ? `Estás en el acceso <b>${esc(su.acceso)}</b>. ` : ''}Tu empresa tiene <b>${su.accesos} accesos</b>; el límite de trabajadores suma los de todos.</p>` : ''}
       <p class="muted small" style="margin-bottom:0">Para cambiar de plan o renovar, comunícate con ChecaFlow.</p></div>`;
   }
   function cardPendientes() {
