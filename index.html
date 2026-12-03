@@ -153,6 +153,10 @@
   .nt-cod{border:2px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;align-items:center;min-width:150px;text-align:center}
   .nt-cod .cod{font-size:30px;font-weight:800;letter-spacing:3px}
   .nt-ok{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:12px 14px;font-size:15px;margin-bottom:6px}
+  .sub-banner{border-radius:12px;padding:11px 14px;margin:12px 0;font-size:14px}
+  .sb-warn{background:#fef3c7;border:1px solid #fcd34d;color:#78350f}
+  .sb-bad{background:#fee2e2;border:1px solid #fca5a5;color:#7f1d1d}
+  .sub-barra{height:7px;background:#eef1f6;border-radius:7px;overflow:hidden;margin-top:6px;width:180px}.sub-barra span{display:block;height:100%;background:#10b981}
 </style>
 </head>
 <body>
@@ -161,7 +165,10 @@
 (() => {
   "use strict";
   const API = "https://xaqovwtqjswqdkjdzlek.supabase.co/functions/v1/demo-api";
-  const QR_URL = "https://lnybgiovanni-cmd.github.io/checador-qr/checar.html";
+  const EMP = (() => { let e = ''; try { e = (new URLSearchParams(location.search).get('e') || '').toLowerCase().replace(/[^a-z0-9-]/g, ''); if (e) localStorage.setItem('cf_empresa', e); else e = localStorage.getItem('cf_empresa') || ''; } catch (x) {} return e || 'demo'; })();
+  const PFX = EMP === 'demo' ? 'demo_' : 'cf_' + EMP + '_';
+  const QR_URL = "https://lnybgiovanni-cmd.github.io/checador-qr/checar.html" + (EMP === 'demo' ? '' : '?e=' + EMP);
+  if (EMP !== 'demo' && !new URLSearchParams(location.search).get('e')) { try { history.replaceState(null, '', '?e=' + EMP); } catch (x) {} }
 
   // ---------- utilidades ----------
   const app = document.getElementById('app');
@@ -329,7 +336,7 @@
   async function api(accion, body) {
     let res;
     try {
-      res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(S.token ? { Authorization: 'Bearer ' + S.token } : {}) }, body: JSON.stringify({ accion, ...(body || {}) }) });
+      res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(S.token ? { Authorization: 'Bearer ' + S.token } : {}) }, body: JSON.stringify({ accion, e: EMP, ...(body || {}) }) });
     } catch (e) { throw { message: 'No hay conexión con el servidor. Revisa tu internet.' }; }
     let j = null; try { j = await res.json(); } catch (e) {}
     if (!j) throw { message: 'Respuesta inesperada del servidor.' };
@@ -338,13 +345,13 @@
     return j;
   }
   const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} } };
-  function guardarVista() { ls.set('demo_vista', JSON.stringify({ t: Date.now(), tab: S.tab, periodo: S.periodo, sel: S.sel, patronFiltro: S.patronFiltro, dia: S.dia })); }
-  function cerrarSesionLocal(msg) { ss.set('demo_cache', null); ls.set('demo_vista', null); S.token = null; S.yo = null; S.data = null; ls.set('demo_token', null); ls.set('demo_yo', null); S.loginErr = msg || null; render(); }
+  function guardarVista() { ls.set(PFX + 'vista', JSON.stringify({ t: Date.now(), tab: S.tab, periodo: S.periodo, sel: S.sel, patronFiltro: S.patronFiltro, dia: S.dia })); }
+  function cerrarSesionLocal(msg) { ss.set(PFX + 'cache', null); ls.set(PFX + 'vista', null); S.token = null; S.yo = null; S.data = null; ls.set(PFX + 'token', null); ls.set(PFX + 'yo', null); S.loginErr = msg || null; render(); }
   async function cargar(silencioso) {
     if (S.loading || !S.token) return;
     S.loading = true; if (!silencioso) scheduleRender();
     const r = periodRange(S.periodo);
-    try { const j = await api('datos', { ini: r.ini, fin: r.fin }); if (periodRange(S.periodo).ini === r.ini) { S.data = j.datos; S.dataFor = r.ini; ss.set('demo_cache', JSON.stringify({ ini: r.ini, data: j.datos })); } S.err = null; }
+    try { const j = await api('datos', { ini: r.ini, fin: r.fin }); if (periodRange(S.periodo).ini === r.ini) { S.data = j.datos; S.dataFor = r.ini; ss.set(PFX + 'cache', JSON.stringify({ ini: r.ini, data: j.datos })); } S.err = null; }
     catch (e) { if (!e.silent) S.err = e.message; }
     finally { S.loading = false; scheduleRender(); if (S.token && S.dataFor !== periodRange(S.periodo).ini && !S.err) cargar(true); }
   }
@@ -458,6 +465,7 @@
       const tabs = [['reporte', 'Reporte quincenal'], ['nuevo', '+ Nuevo trabajador'], ['maestros', `Trabajadores y celulares${pendientes().length ? ` (${pendientes().length})` : ''}`], ['ubicaciones', 'Lugares de trabajo'], ['periodos', 'Vacaciones y permisos'], ['config', 'Código QR y empresa'], ['historial', 'Historial'], ['cuenta', esAdmin() ? 'Administración' : 'Mi contraseña']];
       html += `<div class="tabs">${tabs.map(([id, l]) => `<button class="tab ${S.tab === id ? 'on' : ''}" data-act="tab" data-id="${id}">${l}</button>`).join('')}</div>`;
       if (S.err) html += `<div class="warnbox" style="margin-bottom:12px">${esc(S.err)} <button class="btn sm" data-act="reload">Reintentar</button></div>`;
+      html += subBanner();
       html += S.tab === 'nuevo' ? viewNuevo() : S.tab === 'ubicaciones' ? viewUbicaciones() : S.tab === 'historial' ? viewHistorial() : S.tab === 'periodos' ? viewPeriodos() : S.tab === 'maestros' ? viewMaestros() : S.tab === 'config' ? viewConfig() : S.tab === 'cuenta' ? viewCuenta() : viewReporte();
     }
     if (S.token && S.data) html += viewMapaModal();
@@ -600,6 +608,28 @@
       await cargar(true);
     } catch (e) { S.busy = false; render(); if (!e.silent) toast(e.message); }
   }
+  function subBanner() {
+    const su = S.data && S.data.suscripcion;
+    if (!su || su.demo) return '';
+    const f = su.vence ? String(su.vence).split('-').reverse().join('/') : '';
+    if (su.estado === 'vencida') return `<div class="sub-banner sb-bad">Tu suscripción a ChecaFlow venció el <b>${esc(f)}</b>. Los registros siguen funcionando, pero no puedes dar de alta más trabajadores hasta renovar.</div>`;
+    if (su.dias <= 30) return `<div class="sub-banner sb-warn">Tu suscripción a ChecaFlow vence en <b>${su.dias} día${su.dias === 1 ? '' : 's'}</b> (${esc(f)}). Comunícate con ChecaFlow para renovarla.</div>`;
+    if (su.limite != null && su.activos >= su.limite) return `<div class="sub-banner sb-warn">Ya tienes <b>${su.activos} de ${su.limite}</b> trabajadores activos que incluye tu plan. Para dar de alta más, amplía tu plan con ChecaFlow.</div>`;
+    return '';
+  }
+  function cardPlan() {
+    const su = S.data && S.data.suscripcion;
+    if (!su || su.demo) return '';
+    const f = su.vence ? String(su.vence).split('-').reverse().join('/') : '';
+    const pct = su.limite ? Math.min(100, Math.round(su.activos / su.limite * 100)) : 0;
+    return `<div class="card"><h2>Tu plan de ChecaFlow</h2>
+      <div class="editgrid" style="gap:24px">
+        <div><div class="muted small">Trabajadores activos</div><div style="font-size:22px;font-weight:800">${su.activos}${su.limite != null ? ` <span class="muted" style="font-size:15px;font-weight:600">de ${su.limite}</span>` : ' <span class="muted" style="font-size:15px;font-weight:600">(ilimitado)</span>'}</div>
+          ${su.limite != null ? `<div class="sub-barra"><span style="width:${pct}%"></span></div>` : ''}</div>
+        <div><div class="muted small">Vigente hasta</div><div style="font-size:22px;font-weight:800">${esc(f)}</div><div class="small ${su.estado === 'vencida' ? 'bad' : 'muted'}">${su.estado === 'vencida' ? 'Vencida' : `Faltan ${su.dias} días`}</div></div>
+      </div>
+      <p class="muted small" style="margin-bottom:0">Para cambiar de plan o renovar, comunícate con ChecaFlow.</p></div>`;
+  }
   function cardPendientes() {
     const ps = pendientes(); if (!ps.length) return '';
     const ms = maestrosList(false);
@@ -612,7 +642,7 @@
       </tbody></table></div></div>`;
   }
 
-  function viewLogin() { return `<div class="cf-login"><img src="marca/checaflow-logo.png" alt="ChecaFlow · Control de asistencia digital"></div>` + viewLogin0(); }
+  function viewLogin() { return `<div class="cf-login"><img src="marca/checaflow-logo.png" alt="ChecaFlow · Control de asistencia digital"></div>` + (S.empErr ? `<div class="card" style="max-width:440px;margin:30px auto;text-align:center"><h2>No es posible entrar</h2><p>${esc(S.empErr)}</p><p class="muted small">Si crees que es un error, escribe a ChecaFlow.</p></div>` : viewLogin0()); }
   function viewLogin0() {
     if (S.primera) return `<div class="card" style="max-width:440px;margin:30px auto"><h2>Crear la primera cuenta</h2>
       <p class="muted small" style="margin-top:-6px">Solo se hace una vez. Usa el código de configuración que se te entregó.</p>
@@ -631,7 +661,7 @@
         <label class="f">Contraseña<input type="password" name="password" required autocomplete="current-password"></label>
         ${S.loginErr ? `<div class="warnbox">${esc(S.loginErr)}</div>` : ''}
         <button class="btn primary" type="submit" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Entrando…' : 'Entrar'}</button>
-        <button class="btn link" type="button" data-act="verPrimera">Primera vez: crear cuenta con código de configuración</button></form></div>`;
+        ${EMP === 'demo' ? '<button class="btn link" type="button" data-act="verPrimera">Primera vez: crear cuenta con código de configuración</button>' : ''}</form></div>`;
   }
   function viewCuenta() {
     const pass = `<div class="card"><h2>Cambiar mi contraseña</h2><form id="fPass" class="editgrid">
@@ -1049,7 +1079,7 @@
 
   function viewConfig() {
     const c = cfg(); const mk = marca();
-    return `<div class="card"><h2>Código QR para checar</h2>
+    return cardPlan() + `<div class="card"><h2>Código QR para checar</h2>
       <div class="qrbox"><canvas id="qrCanvas" width="260" height="260"></canvas>
         <div class="grow" style="min-width:240px">
           <p style="margin-top:0">Imprime este cartel y colócalo en la entrada (o en cada lugar de trabajo). Los trabajadores lo escanean con la <b>cámara</b> de su celular:</p>
@@ -1281,7 +1311,7 @@
       try {
         if (f.id === 'fPrimera') await api('primera_cuenta', { codigo: g('codigo'), nombre: g('nombre'), email: g('email'), password: String(fd.get('password') || '') });
         const j = await api('login', { email: g('email'), password: String(fd.get('password') || '') });
-        S.token = j.token; S.yo = { nombre: j.nombre, email: j.email, rol: j.rol }; ls.set('demo_token', j.token); ls.set('demo_yo', JSON.stringify(S.yo));
+        S.token = j.token; S.yo = { nombre: j.nombre, email: j.email, rol: j.rol }; ls.set(PFX + 'token', j.token); ls.set(PFX + 'yo', JSON.stringify(S.yo));
         S.primera = false; S.busy = false; S.tab = 'reporte'; S.periodo = periodOf(new Date()); S.sel = null; render(); await cargar();
       } catch (e) { S.busy = false; S.loginErr = e.message; render(); }
       return;
@@ -1360,23 +1390,23 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.mapa) { S.mapa = null; render(); } });
   // ---------- arranque ----------
   async function start() {
-    S.token = ls.get('demo_token');
-    try { S.yo = JSON.parse(ls.get('demo_yo') || 'null'); } catch (e) { S.yo = null; }
+    S.token = ls.get(PFX + 'token');
+    try { S.yo = JSON.parse(ls.get(PFX + 'yo') || 'null'); } catch (e) { S.yo = null; }
     if (S.token) {
       try {
-        const v = JSON.parse(ls.get('demo_vista') || 'null');
+        const v = JSON.parse(ls.get(PFX + 'vista') || 'null');
         if (v && Date.now() - v.t < 8 * 3600 * 1000) {
           if (typeof v.tab === 'string') S.tab = v.tab;
           if (v.periodo && Number.isInteger(v.periodo.y) && Number.isInteger(v.periodo.m) && (v.periodo.h === 0 || v.periodo.h === 1)) S.periodo = v.periodo;
           S.sel = v.sel || null; S.patronFiltro = +v.patronFiltro || 0; S.dia = v.dia || null;
         }
-        const c = JSON.parse(ss.get('demo_cache') || 'null');
+        const c = JSON.parse(ss.get(PFX + 'cache') || 'null');
         if (c && c.ini === periodRange(S.periodo).ini && c.data) { S.data = c.data; S.dataFor = c.ini; }
       } catch (e) {}
     }
     render();
-    api('marca', {}).then(j => { S.marca = j.marca; render(); }).catch(() => {});
-    if (S.token) { await cargar(); try { const j = await api('cuenta', { op: 'yo', datos: {} }); S.yo = j.r; ls.set('demo_yo', JSON.stringify(S.yo)); render(); } catch (e) {} }
+    api('marca', {}).then(j => { S.marca = j.marca; S.empErr = j.marca && j.marca.suspendida ? 'El servicio de esta empresa está suspendido. Comunícate con ChecaFlow.' : null; render(); }).catch(e => { if (/no existe/.test(e.message || '')) { S.empErr = e.message; render(); } });
+    if (S.token) { await cargar(); try { const j = await api('cuenta', { op: 'yo', datos: {} }); S.yo = j.r; ls.set(PFX + 'yo', JSON.stringify(S.yo)); render(); } catch (e) {} }
     setInterval(() => { if (S.token && !document.hidden && !S.busy && !S.editDay && !S.mapa && S.tab === 'reporte') cargar(true); }, 60000);
   }
   render();

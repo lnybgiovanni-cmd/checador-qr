@@ -55,6 +55,8 @@
 (() => {
   "use strict";
   const API = "https://xaqovwtqjswqdkjdzlek.supabase.co/functions/v1/demo-api";
+  const EMP = (() => { let e = ''; try { e = (new URLSearchParams(location.search).get('e') || '').toLowerCase().replace(/[^a-z0-9-]/g, ''); } catch (x) {} return e || 'demo'; })();
+  const PFX = EMP === 'demo' ? 'demo_' : 'cf_' + EMP + '_';
   const app = document.getElementById('app');
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -64,17 +66,17 @@
 
   // identificador de este celular (se guarda en el navegador)
   function dispositivo() {
-    let t = ls.get('demo_dev');
+    let t = ls.get(PFX + 'dev');
     if (!t || !/^[A-Za-z0-9_-]{40,60}$/.test(t)) {
       const b = new Uint8Array(32); crypto.getRandomValues(b);
       t = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      ls.set('demo_dev', t);
+      ls.set(PFX + 'dev', t);
     }
     return t;
   }
   function aplicarMarca(m) {
     if (!m) return;
-    ls.set('demo_marca', JSON.stringify(m));
+    ls.set(PFX + 'marca', JSON.stringify(m));
     const r = document.documentElement.style;
     if (m.color1) { r.setProperty('--c1', m.color1); document.querySelector('meta[name=theme-color]').content = m.color1; }
     if (m.color2) r.setProperty('--c2', m.color2);
@@ -85,10 +87,10 @@
     if (m.logo) lg.innerHTML = `<img src="${esc(m.logo)}" alt="">`;
     else lg.textContent = String(m.empresa || 'E').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
   }
-  try { aplicarMarca(JSON.parse(ls.get('demo_marca') || 'null')); } catch (e) {}
+  try { aplicarMarca(JSON.parse(ls.get(PFX + 'marca') || 'null')); } catch (e) {}
 
   async function api(body) {
-    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ e: EMP, ...body }) });
     const j = await r.json().catch(() => null);
     if (!j || !j.ok) throw new Error((j && j.error) || 'Error del servidor');
     return j;

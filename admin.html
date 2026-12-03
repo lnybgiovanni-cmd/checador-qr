@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>ChecaFlow · Administración</title>
+<link rel="icon" href="marca/fav.png">
+<style>
+  :root{--navy:#0b2d6b;--green:#10b981;--bg:#f2f4f8;--line:#e2e7ef;--ink:#1c2533;--mute:#6b7789;--bad:#c0392b;--warn:#b7791f}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  a{color:var(--navy)}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px}
+  .top{display:flex;align-items:center;gap:14px;background:var(--navy);color:#fff;border-radius:16px;padding:14px 18px;position:relative;overflow:hidden}
+  .top:after{content:"";position:absolute;right:0;bottom:0;width:90px;height:5px;background:var(--green)}
+  .top img{width:44px;height:44px;background:#fff;border-radius:50%;padding:4px}
+  .top h1{margin:0;font-size:20px}.top .sub{font-size:13px;opacity:.85}
+  .top .der{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:13px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:14px 0}
+  h2{font-size:18px;margin:0 0 12px}
+  h3{font-size:15px;margin:16px 0 8px}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:8px 13px;font:inherit;font-weight:600;cursor:pointer}
+  .btn:hover{border-color:#c5cedb}
+  .btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+  .btn.verde{background:var(--green);border-color:var(--green);color:#fff}
+  .btn.rojo{color:var(--bad);border-color:#f1c4bd}
+  .btn.sm{padding:5px 10px;font-size:13px}
+  .btn:disabled{opacity:.55;cursor:default}
+  .top .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+  .tabs{display:flex;gap:6px;margin:14px 0 0;flex-wrap:wrap}
+  .tab{border:0;background:#e6eaf1;border-radius:10px;padding:9px 14px;font:inherit;font-weight:600;color:#4a5568;cursor:pointer}
+  .tab.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .grid{display:flex;gap:12px;flex-wrap:wrap}
+  .stat{flex:1;min-width:170px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .stat .n{font-size:26px;font-weight:800;color:var(--navy)}.stat .l{color:var(--mute);font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em;padding:8px;border-bottom:1px solid var(--line)}
+  td{padding:9px 8px;border-bottom:1px solid #eef1f6;vertical-align:top}
+  tr.click{cursor:pointer}tr.click:hover td{background:#f7f9fc}
+  .tw{overflow-x:auto}
+  .pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
+  .ok{background:#dcfce7;color:#166534}.warn{background:#fef3c7;color:#92400e}.bad{background:#fee2e2;color:#991b1b}.mute{background:#eef1f6;color:#4a5568}
+  .f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:#4a5568}
+  .f input,.f select,.f textarea{font:inherit;font-weight:400;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff}
+  .form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+  .form .f{flex:1;min-width:200px}
+  .muted{color:var(--mute)}.small{font-size:13px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .between{justify-content:space-between}
+  .cred{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:14px 16px}
+  .cred code{background:#fff;border:1px solid #d1fae5;border-radius:6px;padding:2px 6px;font-size:14px}
+  .msg{white-space:pre-wrap;background:#f7f9fc;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px}
+  .barra{height:6px;background:#eef1f6;border-radius:6px;overflow:hidden;margin-top:5px;max-width:140px}.barra span{display:block;height:100%;background:var(--green)}
+  .barra.lleno span{background:var(--warn)}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1c2533;color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;z-index:50;max-width:90vw}
+  .login{max-width:400px;margin:40px auto}
+  .login img{display:block;width:230px;margin:0 auto 6px}
+  .volver{background:none;border:0;color:var(--navy);font:inherit;font-weight:600;cursor:pointer;padding:0;margin:14px 0 0}
+  .dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 22px}
+  .dl div span{display:block;color:var(--mute);font-size:12px}
+  .pie{text-align:center;color:#8a96a8;font-size:12px;margin:26px 0 10px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="toast" class="toast" hidden></div>
+<script>
+(() => {
+  const API = "https://xaqovwtqjswqdkjdzlek.supabase.co/functions/v1/demo-api";
+  const BASE = "https://lnybgiovanni-cmd.github.io/checador-qr/";
+  const app = document.getElementById('app');
+  const S = { token: null, yo: null, tab: 'empresas', data: null, sel: null, det: null, cred: null, busy: false, filtro: '' };
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = n => '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const fecha = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
+  const planTxt = p => p.empleados == null ? 'Ilimitado' : `Hasta ${p.empleados} empleados`;
+  const planDe = id => (S.data && S.data.planes || []).find(p => p.id === id);
+  let tt;
+  function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 4000); }
+
+  async function api(accion, body) {
+    let res;
+    try { res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(S.token ? { Authorization: 'Bearer ' + S.token } : {}) }, body: JSON.stringify({ accion, ...(body || {}) }) }); }
+    catch (e) { throw new Error('No hay conexión con el servidor.'); }
+    const j = await res.json().catch(() => null);
+    if (!j) throw new Error('Respuesta inesperada del servidor.');
+    if (j.sesion === false) { salir(); throw new Error(j.error); }
+    if (!j.ok) throw new Error(j.error || 'Ocurrió un error.');
+    return j;
+  }
+  const op = (o, datos) => api('admin', { op: o, datos: datos || {} }).then(j => j.r);
+  function salir() { S.token = null; S.yo = null; S.data = null; ls.set('cfa_token', null); ls.set('cfa_yo', null); render(); }
+  async function cargar() { try { S.data = await op('resumen'); render(); } catch (e) { toast(e.message); } }
+  async function cargarDet(id) { try { S.det = await op('empresa_cuentas', { empresa_id: id }); render(); } catch (e) { toast(e.message); } }
+
+  // ---------- vistas ----------
+  function vLogin() {
+    return `<div class="login"><img src="marca/checaflow-logo.png" alt="ChecaFlow">
+      <div class="card"><h2>Administración de la plataforma</h2>
+      <form id="fLogin" class="form" style="flex-direction:column;align-items:stretch">
+        <label class="f">Correo<input type="email" name="email" required autocomplete="username"></label>
+        <label class="f">Contraseña<input type="password" name="password" required autocomplete="current-password"></label>
+        <button class="btn primary" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Entrando…' : 'Entrar'}</button>
+      </form></div></div>`;
+  }
+  function estadoPill(e) {
+    if (e.es_demo) return '<span class="pill mute">Demo</span>';
+    if (e.estado !== 'activa') return '<span class="pill bad">Suspendida</span>';
+    if (e.dias < 0) return '<span class="pill bad">Vencida</span>';
+    if (e.dias <= 30) return `<span class="pill warn">Vence en ${e.dias} d</span>`;
+    return '<span class="pill ok">Activa</span>';
+  }
+  function vEmpresas() {
+    const d = S.data; if (!d) return '<div class="card">Cargando…</div>';
+    const es = d.empresas.filter(e => !e.es_demo);
+    const act = es.filter(e => e.estado === 'activa' && e.dias >= 0);
+    const porVencer = es.filter(e => e.estado === 'activa' && e.dias >= 0 && e.dias <= 30);
+    const f = S.filtro.toLowerCase();
+    const lista = d.empresas.filter(e => !f || (e.nombre + ' ' + e.razon_social + ' ' + e.rfc + ' ' + e.slug).toLowerCase().includes(f));
+    return `<div class="grid" style="margin-top:14px">
+        <div class="stat"><div class="n">${act.length}</div><div class="l">Empresas activas</div></div>
+        <div class="stat"><div class="n">${es.reduce((a, e) => a + e.activos, 0)}</div><div class="l">Trabajadores registrados</div></div>
+        <div class="stat"><div class="n">${money(d.ingresos_anio)}</div><div class="l">Cobrado en ${String(d.hoy).slice(0, 4)} (sin IVA)</div></div>
+        <div class="stat"><div class="n" style="color:${porVencer.length ? 'var(--warn)' : 'var(--navy)'}">${porVencer.length}</div><div class="l">Por vencer en 30 días</div></div>
+      </div>
+      <div class="card"><div class="row between"><h2 style="margin:0">Empresas</h2>
+        <div class="row"><input id="buscar" placeholder="Buscar empresa…" value="${esc(S.filtro)}" style="font:inherit;border:1px solid var(--line);border-radius:9px;padding:7px 10px">
+        <button class="btn verde" data-act="nueva">+ Nueva empresa</button></div></div>
+      <div class="tw" style="margin-top:10px"><table><thead><tr><th>Empresa</th><th>Plan</th><th>Trabajadores</th><th>Vence</th><th>Estado</th><th>Último registro</th></tr></thead><tbody>
+      ${lista.map(e => { const pct = e.limite ? Math.min(100, Math.round(e.activos / e.limite * 100)) : 0; return `<tr class="click" data-act="ver" data-id="${e.id}">
+        <td><b>${esc(e.nombre)}</b><div class="small muted">${esc(e.razon_social || e.slug)}</div></td>
+        <td>${e.limite == null ? 'Ilimitado' : 'Hasta ' + e.limite}</td>
+        <td>${e.activos}${e.limite != null ? ' / ' + e.limite : ''}${e.limite != null ? `<div class="barra ${pct >= 90 ? 'lleno' : ''}"><span style="width:${pct}%"></span></div>` : ''}</td>
+        <td>${e.es_demo ? '—' : fecha(e.vence)}</td><td>${estadoPill(e)}</td><td class="small">${esc(e.ultimo_escaneo ? e.ultimo_escaneo.slice(0, 16) : 'Sin registros')}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">No hay empresas.</td></tr>'}
+      </tbody></table></div></div>`;
+  }
+  function selPlan(name, sel, campoPrecio) {
+    return `<select name="${name}" id="${name}" data-precio="${campoPrecio || ''}" required>${(S.data.planes || []).map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${planTxt(p)} · ${money(p.precio_anual)} al año</option>`).join('')}</select>`;
+  }
+  function vNueva() {
+    if (S.cred) return vCred();
+    const p1 = S.data.planes[0];
+    return `<button class="volver" data-act="lista">← Volver a empresas</button>
+      <div class="card"><h2>Dar de alta una empresa</h2>
+      <p class="muted small" style="margin-top:-6px">Se crea su espacio propio (sus datos no se mezclan con los de otras empresas) y una cuenta de administrador para el encargado. Al terminar te doy la contraseña temporal y los enlaces para enviárselos.</p>
+      <form id="fNueva">
+        <h3>Datos de la empresa</h3>
+        <div class="form">
+          <label class="f">Nombre comercial *<input name="nombre" required placeholder="Ej. Ferretería El Clavo"></label>
+          <label class="f">Razón social<input name="razon_social" placeholder="Ej. Ferretería El Clavo S.A. de C.V."></label>
+          <label class="f" style="max-width:200px">RFC<input name="rfc" maxlength="13" style="text-transform:uppercase"></label>
+        </div>
+        <h3>Contacto</h3>
+        <div class="form">
+          <label class="f">Nombre del contacto<input name="contacto_nombre"></label>
+          <label class="f">Correo del contacto<input type="email" name="contacto_email"></label>
+          <label class="f" style="max-width:200px">Teléfono<input name="contacto_tel"></label>
+        </div>
+        <h3>Acceso al panel</h3>
+        <div class="form">
+          <label class="f">Correo del encargado (con este entra al panel) *<input type="email" name="email_admin" required></label>
+          <label class="f">Nombre del encargado<input name="nombre_admin"></label>
+        </div>
+        <h3>Suscripción</h3>
+        <div class="form">
+          <label class="f" style="min-width:300px">Plan *${selPlan('plan_id', p1.id, 'anual')}</label>
+          <label class="f" style="max-width:180px">Inicio<input type="date" name="inicio" value="${esc(S.data.hoy)}"></label>
+          <label class="f" style="max-width:180px">Monto cobrado (sin IVA)<input type="number" step="0.01" min="0" name="monto" id="monto" value="${p1.precio_anual}"></label>
+          <label class="f">Nota del pago<input name="nota_pago" placeholder="Ej. transferencia, factura A-123"></label>
+        </div>
+        <label class="f" style="margin-top:12px">Notas internas<textarea name="notas" rows="2"></textarea></label>
+        <div style="margin-top:14px"><button class="btn verde" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Creando…' : 'Dar de alta la empresa'}</button></div>
+      </form></div>`;
+  }
+  function msgBienvenida(c) {
+    return `Hola${c.nombre_admin ? ' ' + c.nombre_admin : ''}, ya está lista la cuenta de ${c.empresa} en ChecaFlow.
+
+Panel de administración:
+${BASE}?e=${c.slug}
+Usuario: ${c.email}
+Contraseña temporal: ${c.password}
+(Te recomiendo cambiarla al entrar, en Configuración.)
+
+Enlace para que tus trabajadores chequen (es el que va en el código QR; lo puedes imprimir desde el panel):
+${BASE}checar.html?e=${c.slug}
+
+Cualquier duda, aquí estoy.`;
+  }
+  function vCred() {
+    const c = S.cred;
+    return `<button class="volver" data-act="lista">← Volver a empresas</button>
+      <div class="card"><h2>${c.titulo}</h2>
+      <div class="cred">
+        <p style="margin-top:0">Guarda la contraseña ahora: <b>no se vuelve a mostrar</b>. Si se pierde, puedes generar otra.</p>
+        <div class="dl">
+          <div><span>Usuario</span><code>${esc(c.email)}</code></div>
+          <div><span>Contraseña temporal</span><code>${esc(c.password)}</code></div>
+          ${c.slug ? `<div><span>Panel de la empresa</span><a href="${BASE}?e=${esc(c.slug)}" target="_blank" rel="noopener">${BASE}?e=${esc(c.slug)}</a></div>
+          <div><span>Página para checar (QR)</span><a href="${BASE}checar.html?e=${esc(c.slug)}" target="_blank" rel="noopener">${BASE}checar.html?e=${esc(c.slug)}</a></div>` : ''}
+        </div>
+      </div>
+      ${c.slug ? `<h3>Mensaje para enviar al cliente</h3><div class="msg" id="msgTxt">${esc(msgBienvenida(c))}</div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" data-act="copiar">Copiar mensaje</button>${c.id ? `<button class="btn" data-act="ver" data-id="${c.id}">Ver la empresa</button>` : ''}</div>` : ''}
+      </div>`;
+  }
+  function vDetalle() {
+    const e = S.data.empresas.find(x => x.id === S.sel);
+    if (!e) return vEmpresas();
+    const d = S.det;
+    const plan = planDe(e.plan_id) || {};
+    return `<button class="volver" data-act="lista">← Volver a empresas</button>
+      <div class="card"><div class="row between"><div><h2 style="margin:0">${esc(e.nombre)} ${estadoPill(e)}</h2><div class="muted small">${esc(e.razon_social)}${e.rfc ? ' · RFC ' + esc(e.rfc) : ''}</div></div>
+        <div class="row"><a class="btn sm" href="${BASE}?e=${esc(e.slug)}" target="_blank" rel="noopener">Abrir su panel</a><a class="btn sm" href="${BASE}checar.html?e=${esc(e.slug)}" target="_blank" rel="noopener">Página para checar</a></div></div>
+        <div class="dl" style="margin-top:14px">
+          <div><span>Plan</span>${planTxt(plan)}</div>
+          <div><span>Trabajadores activos</span>${e.activos}${e.limite != null ? ' de ' + e.limite : ''}</div>
+          <div><span>Vigencia</span>${e.es_demo ? 'Sin vencimiento' : fecha(e.inicio) + ' al ' + fecha(e.vence) + (e.dias >= 0 ? ` (faltan ${e.dias} días)` : ' (vencida)')}</div>
+          <div><span>Último registro</span>${esc(e.ultimo_escaneo || 'Sin registros')}</div>
+          <div><span>Contacto</span>${esc(e.contacto_nombre || '—')}<br>${esc(e.contacto_email)} ${esc(e.contacto_tel)}</div>
+          <div><span>Enlace (identificador)</span>${esc(e.slug)}</div>
+        </div>
+        ${e.notas ? `<p class="small"><b>Notas:</b> ${esc(e.notas)}</p>` : ''}
+      </div>
+      ${e.es_demo ? '' : `<div class="card"><h2>Suscripción</h2>
+        <form id="fRenovar" class="form">
+          <label class="f" style="min-width:300px">Renovar un año con el plan${selPlan('ren_plan', e.plan_id, 'renovacion')}</label>
+          <label class="f" style="max-width:180px">Monto (sin IVA)<input type="number" step="0.01" min="0" name="monto" id="ren_monto" value="${plan.precio_renovacion || 0}"></label>
+          <label class="f">Nota<input name="nota" placeholder="Forma de pago, factura…"></label>
+          <button class="btn verde" ${S.busy ? 'disabled' : ''}>Registrar renovación</button>
+        </form>
+        <p class="muted small">La renovación suma un año a partir del ${fecha(e.dias >= 0 ? new Date(new Date(e.vence + 'T12:00').getTime() + 864e5).toISOString().slice(0, 10) : S.data.hoy)}.</p>
+        <form id="fPlan" class="form" style="margin-top:6px">
+          <label class="f" style="min-width:300px">Cambiar de plan (misma vigencia)${selPlan('cp_plan', e.plan_id)}</label>
+          <label class="f" style="max-width:180px">Monto cobrado por el cambio<input type="number" step="0.01" min="0" name="monto" value="0"></label>
+          <label class="f">Nota<input name="nota"></label>
+          <button class="btn" ${S.busy ? 'disabled' : ''}>Cambiar plan</button>
+        </form>
+        <div class="row" style="margin-top:14px">${e.estado === 'activa'
+          ? '<button class="btn rojo" data-act="suspender">Suspender servicio</button><span class="muted small">Nadie de la empresa podrá entrar ni checar hasta que lo reactives.</span>'
+          : '<button class="btn verde" data-act="reactivar">Reactivar servicio</button>'}</div>
+      </div>`}
+      <div class="card"><h2>Cuentas del panel</h2>
+        ${!d ? '<p class="muted">Cargando…</p>' : `<div class="tw"><table><thead><tr><th>Correo</th><th>Nombre</th><th>Rol</th><th>Último acceso</th><th></th></tr></thead><tbody>
+          ${d.cuentas.map(c => `<tr><td>${esc(c.email)}</td><td>${esc(c.nombre)}</td><td>${c.rol === 'admin' ? 'Administrador' : 'Encargado'}</td><td class="small">${esc(c.ultimo_acceso || 'Nunca')}${c.activo ? '' : ' · desactivada'}</td>
+            <td><button class="btn sm" data-act="reset" data-email="${esc(c.email)}">Nueva contraseña</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Sin cuentas.</td></tr>'}
+          </tbody></table></div>
+          <form id="fCuenta" class="form" style="margin-top:12px">
+            <label class="f">Agregar administrador (correo)<input type="email" name="email" required></label>
+            <label class="f">Nombre<input name="nombre"></label>
+            <button class="btn">Crear cuenta</button>
+          </form>`}
+      </div>
+      <div class="card"><h2>Datos de la empresa</h2>
+        <form id="fEditar">
+          <div class="form">
+            <label class="f">Nombre comercial<input name="nombre" value="${esc(e.nombre)}" required></label>
+            <label class="f">Razón social<input name="razon_social" value="${esc(e.razon_social)}"></label>
+            <label class="f" style="max-width:200px">RFC<input name="rfc" value="${esc(e.rfc)}" maxlength="13"></label>
+          </div>
+          <div class="form" style="margin-top:10px">
+            <label class="f">Contacto<input name="contacto_nombre" value="${esc(e.contacto_nombre)}"></label>
+            <label class="f">Correo<input type="email" name="contacto_email" value="${esc(e.contacto_email)}"></label>
+            <label class="f" style="max-width:200px">Teléfono<input name="contacto_tel" value="${esc(e.contacto_tel)}"></label>
+          </div>
+          <label class="f" style="margin-top:10px">Notas internas<textarea name="notas" rows="2">${esc(e.notas)}</textarea></label>
+          <div style="margin-top:10px"><button class="btn">Guardar datos</button></div>
+        </form>
+      </div>
+      ${d ? `<div class="card"><h2>Pagos</h2><div class="tw"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Plan</th><th>Periodo</th><th>Monto</th><th>Nota</th></tr></thead><tbody>
+        ${d.pagos.map(p => `<tr><td>${fecha(p.fecha)}</td><td>${esc(p.concepto)}</td><td>${esc(p.plan)}</td><td class="small">${p.desde ? fecha(p.desde) + ' – ' + fecha(p.hasta) : '—'}</td><td><b>${money(p.monto)}</b></td><td class="small">${esc(p.nota)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Sin pagos.</td></tr>'}
+        </tbody></table></div></div>
+        <div class="card"><h2>Historial</h2><div class="tw"><table><tbody>
+        ${d.bitacora.map(b => `<tr><td class="small" style="white-space:nowrap">${esc(b.ts)}</td><td class="small"><b>${esc(b.admin)}</b></td><td class="small">${esc(b.descripcion)}</td></tr>`).join('') || '<tr><td class="muted">Sin movimientos.</td></tr>'}
+        </tbody></table></div></div>` : ''}`;
+  }
+  function vPrecios() {
+    const ps = (S.data && S.data.planes) || [];
+    return `<div class="card"><h2>Tabla de precios</h2>
+      <p class="muted small" style="margin-top:-6px">Licencia anual por empresa, según el número de trabajadores activos. Precios en pesos.</p>
+      <div class="tw"><table><thead><tr><th>Empleados</th><th>Licencia anual (nuevo)</th><th>Con IVA</th><th>Equivale al mes</th><th>Renovación anual</th><th>Renovación con IVA</th></tr></thead><tbody>
+      ${ps.map(p => `<tr><td><b>${p.empleados == null ? 'Ilimitado' : 'Hasta ' + p.empleados}</b></td><td>${money(p.precio_anual)}</td><td>${money(Math.round(p.precio_anual * 1.16))}</td><td class="muted">${money(Math.round(p.precio_anual / 12))}</td><td>${money(p.precio_renovacion)}</td><td>${money(Math.round(p.precio_renovacion * 1.16))}</td></tr>`).join('')}
+      </tbody></table></div></div>`;
+  }
+  let histo = null;
+  function vHistorial() {
+    if (histo == null) { histo = []; op('bitacora').then(r => { histo = r; render(); }).catch(e => toast(e.message)); }
+    return `<div class="card"><h2>Historial de la plataforma</h2><p class="muted small" style="margin-top:-6px">Todo lo que se hace desde este panel queda registrado y no se puede borrar.</p>
+      <div class="tw"><table><tbody>${histo.map(b => `<tr><td class="small" style="white-space:nowrap">${esc(b.ts)}</td><td class="small"><b>${esc(b.admin)}</b></td><td class="small">${esc(b.descripcion)}</td></tr>`).join('') || '<tr><td class="muted">Sin movimientos.</td></tr>'}</tbody></table></div></div>`;
+  }
+  function vCuenta() {
+    return `<div class="card" style="max-width:520px"><h2>Cambiar mi contraseña</h2>
+      <form id="fPass" class="form" style="flex-direction:column;align-items:stretch">
+        <label class="f">Contraseña actual<input type="password" name="actual" required autocomplete="current-password"></label>
+        <label class="f">Nueva contraseña (mínimo 10 caracteres)<input type="password" name="nueva" required minlength="10" autocomplete="new-password"></label>
+        <button class="btn primary">Guardar</button>
+      </form></div>`;
+  }
+  function render() {
+    if (!S.token) { app.innerHTML = vLogin(); return; }
+    let body;
+    if (S.tab === 'empresas') body = S.vista === 'nueva' ? vNueva() : S.vista === 'detalle' ? vDetalle() : S.vista === 'cred' ? vCred() : vEmpresas();
+    else if (S.tab === 'precios') body = vPrecios();
+    else if (S.tab === 'historial') body = vHistorial();
+    else body = vCuenta();
+    const foco = document.activeElement && document.activeElement.id === 'buscar';
+    app.innerHTML = `<div class="top"><img src="marca/checaflow-icono.png" alt=""><div><h1>ChecaFlow</h1><div class="sub">Administración de la plataforma</div></div>
+        <div class="der"><span>${esc(S.yo && S.yo.email)}</span><button class="btn sm" data-act="salir">Salir</button></div></div>
+      <div class="tabs">${[['empresas', 'Empresas'], ['precios', 'Precios'], ['historial', 'Historial'], ['cuenta', 'Mi cuenta']].map(([k, t]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-act="tab" data-id="${k}">${t}</button>`).join('')}</div>
+      ${body}<div class="pie">ChecaFlow · Control de asistencia digital</div>`;
+    if (foco) { const b = document.getElementById('buscar'); b.focus(); b.setSelectionRange(b.value.length, b.value.length); }
+  }
+
+  // ---------- eventos ----------
+  app.addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-act]'); if (!b) return;
+    const act = b.dataset.act, id = b.dataset.id;
+    const e = S.sel && S.data && S.data.empresas.find(x => x.id === S.sel);
+    try {
+      switch (act) {
+        case 'tab': S.tab = id; S.vista = null; if (id === 'historial') histo = null; render(); break;
+        case 'salir': try { await op('logout'); } catch (x) {} salir(); break;
+        case 'nueva': S.vista = 'nueva'; S.cred = null; render(); window.scrollTo(0, 0); break;
+        case 'lista': S.vista = null; S.cred = null; S.sel = null; render(); break;
+        case 'ver': S.vista = 'detalle'; S.sel = id; S.det = null; S.cred = null; render(); window.scrollTo(0, 0); cargarDet(id); break;
+        case 'copiar': { const t = document.getElementById('msgTxt').textContent; try { await navigator.clipboard.writeText(t); toast('Mensaje copiado'); } catch (x) { toast('No se pudo copiar; selecciónalo y cópialo a mano.'); } break; }
+        case 'suspender': {
+          const motivo = prompt(`¿Suspender el servicio de ${e.nombre}?\nNadie de la empresa podrá entrar al panel ni checar.\n\nMotivo (opcional):`);
+          if (motivo === null) return;
+          await op('empresa_estado', { empresa_id: e.id, estado: 'suspendida', motivo }); toast('Servicio suspendido'); await cargar(); cargarDet(e.id); break;
+        }
+        case 'reactivar': await op('empresa_estado', { empresa_id: e.id, estado: 'activa' }); toast('Servicio reactivado'); await cargar(); cargarDet(e.id); break;
+        case 'reset': {
+          if (!confirm(`¿Generar una contraseña nueva para ${b.dataset.email}?\nLa anterior dejará de funcionar.`)) return;
+          const r = await op('empresa_reset', { empresa_id: e.id, email: b.dataset.email });
+          S.cred = { titulo: 'Contraseña nueva de ' + e.nombre, email: r.email, password: r.password, slug: e.slug, empresa: e.nombre, id: e.id }; S.vista = 'cred'; render(); window.scrollTo(0, 0); break;
+        }
+      }
+    } catch (x) { toast(x.message); }
+  });
+  app.addEventListener('input', ev => {
+    if (ev.target.id === 'buscar') { S.filtro = ev.target.value; render(); }
+  });
+  app.addEventListener('change', ev => {
+    const t = ev.target;
+    if (t.id === 'plan_id') { const p = planDe(+t.value); const m = document.getElementById('monto'); if (p && m) m.value = p.precio_anual; }
+    if (t.id === 'ren_plan') { const p = planDe(+t.value); const m = document.getElementById('ren_monto'); if (p && m) m.value = p.precio_renovacion; }
+  });
+  app.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const f = ev.target; const fd = Object.fromEntries(new FormData(f));
+    if (S.busy) return;
+    const e = S.sel && S.data && S.data.empresas.find(x => x.id === S.sel);
+    S.busy = true;
+    try {
+      const btn = f.querySelector('button'); if (btn) btn.disabled = true;
+      if (f.id === 'fLogin') {
+        const j = await api('admin_login', { email: fd.email, password: fd.password });
+        S.token = j.token; S.yo = { email: j.email, nombre: j.nombre }; ls.set('cfa_token', j.token); ls.set('cfa_yo', JSON.stringify(S.yo));
+        S.busy = false; await cargar(); return;
+      }
+      if (f.id === 'fNueva') {
+        const r = await op('empresa_crear', { ...fd, plan_id: +fd.plan_id });
+        S.cred = { titulo: `${fd.nombre} quedó dada de alta`, email: r.email, password: r.password, slug: r.slug, empresa: fd.nombre, nombre_admin: fd.nombre_admin, id: r.id };
+        S.vista = 'cred'; S.busy = false; await cargar(); window.scrollTo(0, 0); return;
+      }
+      if (f.id === 'fRenovar') {
+        if (!confirm(`¿Registrar la renovación de ${e.nombre} por ${money(fd.monto)}?`)) { S.busy = false; return; }
+        const r = await op('empresa_renovar', { empresa_id: e.id, plan_id: +fd.ren_plan, monto: fd.monto, nota: fd.nota });
+        toast('Renovada hasta el ' + fecha(r.vence));
+      }
+      if (f.id === 'fPlan') {
+        await op('empresa_plan', { empresa_id: e.id, plan_id: +fd.cp_plan, monto: fd.monto, nota: fd.nota }); toast('Plan actualizado');
+      }
+      if (f.id === 'fEditar') { await op('empresa_editar', { empresa_id: e.id, ...fd }); toast('Datos guardados'); }
+      if (f.id === 'fCuenta') {
+        const r = await op('empresa_cuenta_nueva', { empresa_id: e.id, email: fd.email, nombre: fd.nombre });
+        S.cred = { titulo: 'Cuenta nueva en ' + e.nombre, email: r.email, password: r.password, slug: e.slug, empresa: e.nombre, nombre_admin: fd.nombre, id: e.id }; S.vista = 'cred';
+      }
+      if (f.id === 'fPass') { await op('cambiar_password', { actual: fd.actual, nueva: fd.nueva }); toast('Contraseña actualizada'); f.reset(); }
+      S.busy = false;
+      if (f.id !== 'fPass') { await cargar(); if (S.vista === 'detalle') cargarDet(e.id); }
+    } catch (x) { S.busy = false; const btn = f.querySelector('button'); if (btn) btn.disabled = false; toast(x.message); }
+  });
+
+  S.token = ls.get('cfa_token');
+  try { S.yo = JSON.parse(ls.get('cfa_yo') || 'null'); } catch (x) {}
+  render();
+  if (S.token) cargar();
+})();
+</script>
+</body>
+</html>
