@@ -328,7 +328,7 @@
     if (a && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) { S.pendingRender = true; return; }
     render();
   }
-  app.addEventListener('input', e => { if (e.target.id === 'ubRadio' && +e.target.value > 50) { e.target.value = 50; toast('El radio máximo es de 50 metros'); } if (e.target.id === 'ubRadio' && S.ubRadio) S.ubRadio(Math.max(10, Math.min(50, +e.target.value || 50))); if (S.ubEdit && e.target.form && e.target.form.id === 'fUbic' && e.target.name === 'nombre') S.ubEdit.nombre = e.target.value; if (S.sup && e.target.id === 'supMot') S.sup.motivo = e.target.value; if (S.sup && e.target.form && e.target.form.id === 'fSup' && e.target.name === 'geo') S.sup.geo = e.target.checked; });
+  app.addEventListener('input', e => { if (e.target.id === 'ubRadio' && +e.target.value > 50) { e.target.value = 50; toast('El radio máximo es de 50 metros'); } if (e.target.id === 'ubRadio' && S.ubRadio) S.ubRadio(Math.max(10, Math.min(50, +e.target.value || 50))); if (S.ubEdit && e.target.form && e.target.form.id === 'fUbic' && e.target.name === 'nombre') S.ubEdit.nombre = e.target.value; if (S.sup && e.target.id === 'supMot') S.sup.motivo = e.target.value; if (e.target.id === 'ntNum') { const a = areaDeNum(e.target.value), el = document.getElementById('ntDestino'); if (el) el.innerHTML = a ? `Con este número quedará en <b>“${esc(a.nombre)}”</b>.` : ''; } if (S.sup && e.target.form && e.target.form.id === 'fSup' && e.target.name === 'geo') S.sup.geo = e.target.checked; });
   app.addEventListener('focusout', () => setTimeout(() => { if (S.pendingRender) { S.pendingRender = false; render(); } }, 0));
 
   // ---------- acceso al servidor ----------
@@ -539,7 +539,7 @@
   }
   function viewNuevo() {
     const nt = S.nt || (S.nt = { paso: 1, mid: null });
-    const m = nt.mid ? maestroById(nt.mid) : null;
+    const m = nt.mid ? (maestroById(nt.mid) || (nt.remoto ? { id: nt.mid, nombre: nt.nombre } : null)) : null;
     if (nt.paso > 1 && !m) { nt.paso = 1; nt.mid = null; }
     const hoy = D().hoy;
     const nombreCorto = m ? esc(m.nombre.split(/\s+/)[0]) : '';
@@ -547,10 +547,10 @@
     if (nt.paso === 1) {
       const DS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [7, 'Dom']];
       cuerpo = `<h2>Paso 1 · Datos del trabajador</h2>
-        <p class="muted small" style="margin-top:-6px">Escribe sus datos y su horario. La hora de entrada es la que se usa para calcular los retardos.</p>
+        <p class="muted small" style="margin-top:-6px">Escribe sus datos y su horario. La hora de entrada es la que se usa para calcular los retardos.</p>${areasEmp() ? `<div class="note small" style="margin-bottom:12px">${reglaNum()}<div id="ntDestino" style="margin-top:4px"></div></div>` : ''}
         <form id="fNt" class="editgrid">
           <label class="f grow" style="min-width:240px">Nombre completo<input type="text" name="nombre" required placeholder="Ej. María López Hernández" autocomplete="off"></label>
-          <label class="f">No. de empleado<input type="text" name="num_empleado" style="width:120px"></label>
+          <label class="f">No. de empleado${areasEmp() ? ' *' : ''}<input type="text" name="num_empleado" id="ntNum" style="width:120px" ${areasEmp() ? 'required' : ''}></label>
           <label class="f grow" style="min-width:160px">Puesto<input type="text" name="puesto" placeholder="Ej. Ventas"></label>
           <label class="f">Hora de entrada<input type="time" name="entrada" value="09:00" required></label>
           <label class="f">Hora de salida<input type="time" name="salida" value="18:00"></label>
@@ -561,7 +561,7 @@
           <div style="flex-basis:100%"><button class="btn primary" type="submit" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Guardando…' : 'Guardar y continuar →'}</button></div>
         </form>`;
     } else if (nt.paso === 2) {
-      cuerpo = `<h2>Paso 2 · Que ${nombreCorto} escanee el código QR</h2>
+      cuerpo = `${nt.remoto ? `<div class="note" style="margin-bottom:12px">Por su número, <b>${esc(nt.nombre)}</b> quedó registrado en la cuenta <b>“${esc(nt.area)}”</b>. Puedes terminar aquí de asignarle su celular; después lo verás en esa cuenta.</div>` : ''}<h2>Paso 2 · Que ${nombreCorto} escanee el código QR</h2>
         <div class="nt-qr"><div class="qrbox" style="width:220px;height:220px"><canvas id="ntQR" width="220" height="220"></canvas></div>
         <div><p style="margin-top:0">Pídele al trabajador que, <b>con su propio celular</b>:</p>
           <ol class="nt-lista">
@@ -583,10 +583,10 @@
         <div class="row" style="margin-top:12px"><button class="btn" data-act="reload" ${S.loading ? 'disabled' : ''}>${S.loading ? 'Buscando…' : '🔄 Buscar de nuevo'}</button><button class="btn link" data-act="ntPaso" data-v="2">← Volver al paso 2</button></div>`;
     } else {
       const val = (D().escaneos || []).filter(x => x.maestro_id === m.id && x.fecha === hoy && x.valido);
-      const cels = D().dispositivos.filter(d => d.maestro_id === m.id);
+      const cels = nt.remoto ? (nt.codigo ? [{ codigo: nt.codigo }] : []) : D().dispositivos.filter(d => d.maestro_id === m.id);
       cuerpo = `<h2>Paso 4 · Primera checada</h2>
         <div class="nt-ok">✅ <b>${esc(m.nombre)}</b> ya está dado de alta${cels.length ? ` con su celular <b>${esc(cels.map(d => d.codigo).join(', '))}</b>` : ''}.</div>
-        ${val.length ? `<p>Su primer registro de hoy ya quedó: <b>entrada a las ${esc(val[0].hora.slice(0, 5))}</b>${val[0].lugar ? ` en ${esc(val[0].lugar)}` : ''}. El escaneo con el que se registró el celular cuenta como su entrada.</p>`
+        ${nt.remoto ? `<p>Su registro y sus checadas se ven en la cuenta <b>“${esc(nt.area)}”</b>. Pídele que vuelva a escanear el QR y toque <b>“Registrar”</b>: debe aparecerle su nombre.</p>` : val.length ? `<p>Su primer registro de hoy ya quedó: <b>entrada a las ${esc(val[0].hora.slice(0, 5))}</b>${val[0].lugar ? ` en ${esc(val[0].lugar)}` : ''}. El escaneo con el que se registró el celular cuenta como su entrada.</p>`
           : `<p>Pídele que vuelva a escanear el QR y toque <b>“Registrar”</b>: ahora debe aparecerle su nombre y la palabra <b>ENTRADA</b>. Si está fuera del lugar de trabajo, el sistema no lo dejará checar.</p>`}
         <div class="note small"><b>A partir de ahora</b>, cada día: escanea el QR al llegar (entrada) y al irse (salida). La hora la pone el servidor.<br>
           Si algún día olvida su celular, usa <b>“Registro por supervisor”</b> en el Reporte quincenal. Si cambia de celular, repite los pasos 2 y 3.</div>
@@ -594,21 +594,23 @@
     }
     return `<div class="card">${ntPasos(nt.paso)}${cuerpo}</div>`;
   }
+  function areasEmp() { const su = D().suscripcion; return su && su.areas && su.areas.length > 1 ? su.areas : null; }
+  function reglaNum() { const a = areasEmp(); return a ? `Números non (1, 3, 5…) → <b>${esc(a[0].nombre)}</b> · Números pares (2, 4, 6…) → <b>${esc(a[1].nombre)}</b>` : ''; }
+  function areaDeNum(v) { const a = areasEmp(); const m = String(v || '').trim().match(/(\d+)\D*$/); if (!a || !m) return null; return a[(+m[1].slice(-1)) % 2 === 1 ? 0 : 1]; }
   async function ntGuardar(f) {
     if (S.busy) return;
     const fd = new FormData(f); const g = k => String(fd.get(k) || '').trim();
     const nombre = g('nombre'); if (!nombre) return toast('Escribe el nombre');
     const dias = fd.getAll('dia').map(Number).sort();
     if (!dias.length) return toast('Marca al menos un día de trabajo');
-    S.busy = true; render();
+    S.busy = true; const btn = f.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
     try {
-      const j = await api('op', { op: 'maestro_agregar', datos: { nombre, num_empleado: g('num_empleado'), puesto: g('puesto'), entrada: g('entrada'), salida: g('salida'), alta: g('alta'), patron_id: g('patron_id') || 1 } });
-      const mid = j.r && j.r.id;
-      if (mid && dias.join(',') !== '1,2,3,4,5') await api('op', { op: 'maestro_campo', datos: { id: mid, campo: 'dias', valor: dias } });
-      S.busy = false; S.nt = { paso: 2, mid };
-      toast(`${nombre} dado de alta`);
+      const j = await api('op', { op: 'maestro_agregar', datos: { nombre, num_empleado: g('num_empleado'), puesto: g('puesto'), entrada: g('entrada'), salida: g('salida'), alta: g('alta'), patron_id: g('patron_id') || 1, dias } });
+      const r = j.r || {};
+      S.busy = false; S.nt = { paso: 2, mid: r.id, nombre, remoto: !!r.remoto, area: r.area || '', area_slug: r.area_slug || '' };
+      toast(r.remoto ? `${nombre} quedó en la cuenta “${r.area}” por su número` : `${nombre} dado de alta`);
       await cargar(true);
-    } catch (e) { S.busy = false; render(); if (!e.silent) toast(e.message); }
+    } catch (e) { S.busy = false; if (btn) { btn.disabled = false; btn.textContent = 'Guardar y continuar →'; } if (!e.silent) toast(e.message); }
   }
   function subBanner() {
     const su = S.data && S.data.suscripcion;
@@ -1048,9 +1050,9 @@
     const cels = {};
     for (const d of D().dispositivos) if (d.maestro_id) (cels[d.maestro_id] = cels[d.maestro_id] || []).push(d);
     const hoy = D().hoy;
-    const add = `<div class="card"><div class="row between"><h2 style="margin:0">Agregar trabajador</h2><button class="btn sm primary" data-act="tab" data-id="nuevo">Usar el paso a paso</button></div><form id="fAdd" class="editgrid" style="margin-top:10px">
+    const add = `<div class="card">${areasEmp() ? `<div class="note small" style="margin-bottom:10px">${reglaNum()}</div>` : ''}<div class="row between"><h2 style="margin:0">Agregar trabajador</h2><button class="btn sm primary" data-act="tab" data-id="nuevo">Usar el paso a paso</button></div><form id="fAdd" class="editgrid" style="margin-top:10px">
         <label class="f grow" style="min-width:200px">Nombre completo<input type="text" name="nombre" required placeholder="Ej. María López Hernández"></label>
-        <label class="f">No. de empleado<input type="text" name="num_empleado" style="width:110px"></label>
+        <label class="f">No. de empleado${areasEmp() ? ' *' : ''}<input type="text" name="num_empleado" style="width:110px" ${areasEmp() ? 'required' : ''}></label>
         <label class="f">Puesto<input type="text" name="puesto" value="" style="width:130px"></label>
         <label class="f">Entrada<input type="time" name="entrada" value="07:00" required></label>
         <label class="f">Salida<input type="time" name="salida" value="14:00"></label>
@@ -1240,7 +1242,14 @@
         break;
       case 'ntPaso': if (S.nt) { S.nt.paso = +b.dataset.v; if (S.nt.paso === 3) cargar(true); render(); } break;
       case 'ntOtro': S.nt = { paso: 1, mid: null }; render(); window.scrollTo(0, 0); break;
-      case 'ntAsignar': if (S.nt && S.nt.mid) { const m = maestroById(S.nt.mid); if (await op(...opAsignar(id, S.nt.mid), `Celular asignado a ${m ? m.nombre : 'el trabajador'}`)) { S.nt.paso = 4; render(); } } break;
+      case 'ntAsignar': if (S.nt && S.nt.mid && !S.busy) {
+        const d = pendientes().find(x => x.id === id);
+        S.busy = true; render();
+        try {
+          const j = await api('op', { op: 'dispositivo_asignar_area', datos: { area_disp: d && d.ext ? d.area_slug : '', dispositivo_id: id, maestro_id: S.nt.mid, area_maestro: S.nt.remoto ? S.nt.area_slug : '' } });
+          S.busy = false; S.nt.codigo = j.r && j.r.codigo; S.nt.paso = 4; toast(`Celular asignado a ${S.nt.nombre || 'el trabajador'}`); await cargar(true);
+        } catch (e) { S.busy = false; render(); if (!e.silent) toast(e.message); }
+      } break;
       case 'supAbrir': S.sup = { mid: '', motivo: '', geo: true }; render(); break;
       case 'supCerrar': S.sup = null; render(); break;
       case 'supMotivo': if (S.sup) { S.sup.motivo = b.dataset.v; render(); } break;
@@ -1375,6 +1384,11 @@
     }
     if (f.id === 'fAdd') {
       const nombre = g('nombre'); if (!nombre) return;
+      if (areasEmp()) {
+        try { const j = await api('op', { op: 'maestro_agregar', datos: { nombre, num_empleado: g('num_empleado'), puesto: g('puesto'), entrada: g('entrada'), salida: g('salida'), alta: g('alta'), patron_id: g('patron_id') || (S.patronFiltro || 1) } });
+          toast(j.r && j.r.remoto ? `${nombre} quedó en la cuenta “${j.r.area}” por su número` : `${nombre} agregado`); f.reset(); await cargar(true); } catch (e) { if (!e.silent) toast(e.message); }
+        return;
+      }
       if (await op('maestro_agregar', { nombre, num_empleado: g('num_empleado'), puesto: g('puesto'), entrada: g('entrada'), salida: g('salida'), alta: g('alta'), patron_id: g('patron_id') || (S.patronFiltro || 1) }, `${nombre} agregado`)) f.reset();
     } else if (f.id === 'fAjuste') {
       const motivo = g('motivo'); if (!motivo) { toast('Escribe el motivo de la corrección'); return; }
