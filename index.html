@@ -942,13 +942,13 @@
         <label class="f">Precisión máxima aceptada (m)<input type="number" name="precision_max" min="20" max="1000" value="${(D().config || {}).precision_max || 150}" style="width:140px"></label>
         <button class="btn primary" type="submit">Guardar</button></form>
         <p class="muted small" style="margin-bottom:0">Si el celular reporta una precisión peor (por ejemplo ±500 m dentro de un edificio), se le pide intentar de nuevo con la ubicación precisa activada.</p></div>
-      <div class="card"><h2>🔒 Verificación con Face ID o huella</h2>
+      <div class="card"><h2>🔒 Verificación con Face ID, huella o rostro</h2>
         <p class="muted small" style="margin-top:-6px">Al checar, el celular pide el Face ID o la huella de su dueño. La huella y el rostro nunca salen del celular: ChecaFlow solo recibe una firma que confirma que se verificó. Así se evita que un compañero cheque con el celular de otro.</p>
         <form id="fBio" class="editgrid" style="align-items:center">
-          <label class="row" style="gap:8px;font-weight:600"><input type="checkbox" name="pedir" ${(D().config || {}).pedir_biometria ? 'checked' : ''} style="width:20px;height:20px"> Pedir Face ID o huella al checar</label>
+          <label class="row" style="gap:8px;font-weight:600"><input type="checkbox" name="pedir" ${(D().config || {}).pedir_biometria ? 'checked' : ''} style="width:20px;height:20px"> Pedir Face ID, huella o reconocimiento facial al checar (obligatorio)</label>
           <button class="btn primary" type="submit">Guardar</button>
         </form>
-        <p class="muted small" style="margin-bottom:0">La primera vez, cada trabajador registra su Face ID o huella al checar. Necesita un celular con bloqueo de pantalla (iPhone con iOS 16 o más reciente, o Android con huella o rostro). Si su celular no lo permite, puede registrar sin verificar y la checada queda marcada como <b>⚠ sin verificar</b> en el reporte. Menciónalo en el aviso de privacidad de tu empresa.</p></div>`;
+        <p class="muted small" style="margin-bottom:0">La primera vez, cada trabajador registra su Face ID o huella al checar. Necesita un celular con bloqueo de pantalla (iPhone con iOS 16 o más reciente, o Android con huella o rostro). Con esta opción activa es <b>obligatorio</b>: sin la verificación no se registra la checada. Funciona con Face ID y Touch ID en iPhone, y con huella o reconocimiento facial en Android (Samsung, Xiaomi, Motorola y demás). Si el celular de algún trabajador no tiene esta función, regístralo con <b>Registro por supervisor</b>. Menciónalo en el aviso de privacidad de tu empresa.</p></div>`;
   }
   let mapaUb = null;
   function montarMapaUbic() {
