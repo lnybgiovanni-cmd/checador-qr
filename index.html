@@ -167,7 +167,7 @@
   const API = "https://xaqovwtqjswqdkjdzlek.supabase.co/functions/v1/demo-api";
   const EMP = (() => { let e = ''; try { e = (new URLSearchParams(location.search).get('e') || '').toLowerCase().replace(/[^a-z0-9-]/g, ''); if (e) localStorage.setItem('cf_empresa', e); else e = localStorage.getItem('cf_empresa') || ''; } catch (x) {} return e || 'demo'; })();
   const PFX = EMP === 'demo' ? 'demo_' : 'cf_' + EMP + '_';
-  const QR_URL = "https://lnybgiovanni-cmd.github.io/checador-qr/checar.html" + (EMP === 'demo' ? '' : '?e=' + EMP);
+  let QR_URL = "https://lnybgiovanni-cmd.github.io/checador-qr/checar.html" + (EMP === 'demo' ? '' : '?e=' + EMP);
   if (EMP !== 'demo' && !new URLSearchParams(location.search).get('e')) { try { history.replaceState(null, '', '?e=' + EMP); } catch (x) {} }
 
   // ---------- utilidades ----------
@@ -454,6 +454,7 @@
 
   // ---------- render ----------
   function render() {
+    { const su = S.data && S.data.suscripcion; if (su && su.qr_slug && su.qr_slug !== 'demo') QR_URL = 'https://lnybgiovanni-cmd.github.io/checador-qr/checar.html?e=' + su.qr_slug; }
     S.pendingRender = false;
     aplicarColores();
     if (S.token) guardarVista();
@@ -567,6 +568,7 @@
             <li>Toque el enlace que aparece en la pantalla.</li>
             <li>Cuando el celular pregunte, toque <b>“Permitir”</b> para compartir su ubicación.</li>
             <li>Toque el botón <b>“Registrar”</b>.</li>
+            ${D().suscripcion && D().suscripcion.accesos > 1 ? `<li>Si le pregunta en qué área trabaja, que elija <b>${esc(D().suscripcion.acceso || marca().empresa)}</b>.</li>` : ''}
             <li>Le aparecerá un <b>código de 4 caracteres</b> en grande (por ejemplo <b>K7P2</b>). Que te lo muestre.</li>
           </ol>
           <p class="muted small">No necesita descargar ninguna app ni escribir nada. Enlace directo: <a href="${esc(QR_URL)}" target="_blank" rel="noopener">${esc(QR_URL)}</a></p>

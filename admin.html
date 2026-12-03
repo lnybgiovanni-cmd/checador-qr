@@ -188,7 +188,7 @@ Contraseña temporal: ${c.password}
 (Te recomiendo cambiarla al entrar, en Configuración.)
 
 Enlace para que tus trabajadores chequen (es el que va en el código QR; lo puedes imprimir desde el panel):
-${BASE}checar.html?e=${c.slug}
+${BASE}checar.html?e=${c.qr || c.slug}
 
 Cualquier duda, aquí estoy.`;
   }
@@ -202,7 +202,7 @@ Cualquier duda, aquí estoy.`;
           <div><span>Usuario</span><code>${esc(c.email)}</code></div>
           <div><span>Contraseña temporal</span><code>${esc(c.password)}</code></div>
           ${c.slug ? `<div><span>Panel de la empresa</span><a href="${BASE}?e=${esc(c.slug)}" target="_blank" rel="noopener">${BASE}?e=${esc(c.slug)}</a></div>
-          <div><span>Página para checar (QR)</span><a href="${BASE}checar.html?e=${esc(c.slug)}" target="_blank" rel="noopener">${BASE}checar.html?e=${esc(c.slug)}</a></div>` : ''}
+          <div><span>Página para checar (QR)</span><a href="${BASE}checar.html?e=${esc(c.qr || c.slug)}" target="_blank" rel="noopener">${BASE}checar.html?e=${esc(c.qr || c.slug)}</a>${c.qr ? '<div class="small muted">Es el mismo QR de toda la empresa; al escanear por primera vez, el trabajador elige su área.</div>' : ''}</div>` : ''}
         </div>
       </div>
       ${c.slug ? `<h3>Mensaje para enviar al cliente</h3><div class="msg" id="msgTxt">${esc(msgBienvenida(c))}</div>
@@ -232,9 +232,10 @@ Cualquier duda, aquí estoy.`;
       </div>
       ${prin ? `<div class="card"><h2>Suscripción</h2><p style="margin:0">Este es un acceso adicional de <b>${esc(prin.nombre)}</b>: usa su misma suscripción y su límite de trabajadores. <button class="btn sm" data-act="ver" data-id="${prin.id}">Ver la empresa principal</button></p></div>` : ''}
       ${!e.es_demo && !prin ? `<div class="card"><h2>Accesos</h2>
-        <p class="muted small" style="margin-top:-6px">Cada acceso tiene su propio panel, trabajadores, código QR y reporte. Todos comparten la suscripción y el límite de trabajadores de la empresa.</p>
+        <p class="muted small" style="margin-top:-6px">Cada acceso tiene su propio panel, trabajadores y reporte. Todos usan <b>el mismo código QR</b>: la primera vez que un trabajador lo escanea, elige su área, y desde entonces su celular checa directo ahí. Comparten la suscripción y el límite de trabajadores.</p>
+        ${hs.length && !e.acceso ? '<p class="small" style="color:var(--warn)">Ponle nombre al acceso principal en “Datos de la empresa” (ej. Tiempo completo) para que los trabajadores sepan cuál elegir.</p>' : ''}
         <div class="tw"><table><thead><tr><th>Acceso</th><th>Trabajadores</th><th>Enlaces</th></tr></thead><tbody>
-          <tr><td><b>Principal</b></td><td>${e.activos}</td><td class="small"><a href="${BASE}?e=${esc(e.slug)}" target="_blank" rel="noopener">Panel</a> · <a href="${BASE}checar.html?e=${esc(e.slug)}" target="_blank" rel="noopener">Checar</a></td></tr>
+          <tr><td><b>${esc(e.acceso || 'Principal')}</b>${e.acceso ? '<div class="small muted">Principal</div>' : ''}</td><td>${e.activos}</td><td class="small"><a href="${BASE}?e=${esc(e.slug)}" target="_blank" rel="noopener">Panel</a> · <a href="${BASE}checar.html?e=${esc(e.slug)}" target="_blank" rel="noopener">Checar</a></td></tr>
           ${hs.map(x => `<tr><td><b>${esc(x.acceso)}</b></td><td>${x.activos}</td><td class="small"><a href="${BASE}?e=${esc(x.slug)}" target="_blank" rel="noopener">Panel</a> · <a href="${BASE}checar.html?e=${esc(x.slug)}" target="_blank" rel="noopener">Checar</a> · <a href="#" data-act="ver" data-id="${x.id}">Detalle</a></td></tr>`).join('')}
         </tbody></table></div>
         <form id="fAcceso" class="form" style="margin-top:12px">
@@ -284,6 +285,7 @@ Cualquier duda, aquí estoy.`;
             <label class="f">Correo<input type="email" name="contacto_email" value="${esc(e.contacto_email)}"></label>
             <label class="f" style="max-width:200px">Teléfono<input name="contacto_tel" value="${esc(e.contacto_tel)}"></label>
           </div>
+          ${!prin ? `<label class="f" style="margin-top:10px;max-width:420px">Nombre del acceso principal (solo si tiene varios accesos)<input name="acceso" value="${esc(e.acceso)}" placeholder="Ej. Tiempo completo"></label>` : ''}
           <label class="f" style="margin-top:10px">Notas internas<textarea name="notas" rows="2">${esc(e.notas)}</textarea></label>
           <div style="margin-top:10px"><button class="btn">Guardar datos</button></div>
         </form>
@@ -396,7 +398,7 @@ Cualquier duda, aquí estoy.`;
       if (f.id === 'fEditar') { await op('empresa_editar', { empresa_id: e.id, ...fd }); toast('Datos guardados'); }
       if (f.id === 'fAcceso') {
         const r = await op('acceso_crear', { empresa_id: e.id, acceso: fd.acceso, email_admin: fd.email_admin, nombre_admin: fd.nombre_admin });
-        S.cred = { titulo: `Acceso "${fd.acceso}" creado para ${e.nombre}`, email: r.email, password: r.password, slug: r.slug, empresa: `${e.nombre} (${fd.acceso})`, nombre_admin: fd.nombre_admin, id: r.id }; S.vista = 'cred';
+        S.cred = { titulo: `Acceso "${fd.acceso}" creado para ${e.nombre}`, email: r.email, password: r.password, slug: r.slug, qr: e.slug, empresa: `${e.nombre} (${fd.acceso})`, nombre_admin: fd.nombre_admin, id: r.id }; S.vista = 'cred';
       }
       if (f.id === 'fCuenta') {
         const r = await op('empresa_cuenta_nueva', { empresa_id: e.id, email: fd.email, nombre: fd.nombre });

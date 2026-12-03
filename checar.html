@@ -43,6 +43,7 @@
   .ayuda b{color:var(--ink)}
   .demo-tip{margin:10px auto 0;max-width:460px;background:#ecfdf5;border:1.5px dashed #10b981;color:#065f46;border-radius:12px;padding:8px 12px;font-size:13px;text-align:center}
   .cf-pie{display:flex;align-items:center;justify-content:center;gap:7px;color:#8a96a8;font-size:12px;margin:18px 0 10px}.cf-pie img{width:20px;height:20px}.cf-a{color:#0b2d6b}.cf-b{color:#10b981}
+  .areas{display:flex;flex-direction:column;gap:10px;margin:16px 0 10px}.areas .btn{margin:0}
   .pie{text-align:center;color:#8a96a8;font-size:12px;margin-top:16px}
 </style>
 </head>
@@ -131,18 +132,29 @@
       ${gpsErr && gpsErr !== 'no_soportado' ? '<button class="btn sec" id="btnRetry">Intentar de nuevo</button>' : ''}
       ${estadoGps}</div><div class="pie">Tu ubicación solo se guarda al registrar la entrada o la salida.</div>`;
     const h = document.getElementById('hoy'); if (h) h.textContent = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()).replace(/^./, c => c.toUpperCase());
-    const b = document.getElementById('btnReg'); if (b) b.onclick = registrar;
+    const b = document.getElementById('btnReg'); if (b) b.onclick = () => registrar();
     const r = document.getElementById('btnRetry'); if (r) r.onclick = () => { detenerGPS(); fix = null; iniciarGPS(); pintarInicio(); };
   }
 
   let resultado = null;
-  async function registrar() {
+  function pintarElegir(areas) {
+    app.innerHTML = `<div class="card info"><div class="icon">🏢</div><div class="titulo">¿EN QUÉ ÁREA TRABAJAS?</div>
+      <div class="linea">Es la primera vez que registras este celular. Elige el área o empresa a la que perteneces; solo se pregunta una vez.</div>
+      <div class="areas">${areas.map(a => `<button class="btn sec area" data-slug="${esc(a.slug)}">${esc(a.nombre)}</button>`).join('')}</div>
+      <div class="linea" style="font-size:13px;opacity:.8">Si no sabes cuál es, pregúntale a tu encargado.</div></div>`;
+    app.querySelectorAll('.area').forEach(b => b.onclick = () => {
+      if (!confirm(`¿Confirmas que trabajas en “${b.textContent}”?`)) return;
+      registrar(b.dataset.slug);
+    });
+  }
+  async function registrar(area) {
     if (enviando) return;
     enviando = true;
     app.innerHTML = `<div class="card info"><div class="spin"></div><div class="linea">Registrando…</div></div>`;
     try {
-      const j = await api({ accion: 'checar', dev: dispositivo(), lat: fix ? fix.lat : null, lng: fix ? fix.lng : null, acc: fix ? fix.acc : null });
+      const j = await api({ accion: 'checar', dev: dispositivo(), lat: fix ? fix.lat : null, lng: fix ? fix.lng : null, acc: fix ? fix.acc : null, area: typeof area === 'string' ? area : '' });
       aplicarMarca(j.marca);
+      if (j.elegir) { enviando = false; pintarElegir(j.elegir); return; }
       resultado = j; pintarResultado(j);
       if (j.r && ['entrada', 'salida', 'salida_act', 'ya_entrada', 'ya_salida', 'pendiente'].includes(j.r.estado)) detenerGPS();
     } catch (e) {
