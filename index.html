@@ -157,6 +157,7 @@
   .sb-warn{background:#fef3c7;border:1px solid #fcd34d;color:#78350f}
   .sb-bad{background:#fee2e2;border:1px solid #fca5a5;color:#7f1d1d}
   .sub-barra{height:7px;background:#eef1f6;border-radius:7px;overflow:hidden;margin-top:6px;width:180px}.sub-barra span{display:block;height:100%;background:#10b981}
+  .alt-tag{display:inline-block;background:#f59e0b;color:#1c1917;font-weight:800;font-size:12px;letter-spacing:.08em;border-radius:6px;padding:3px 9px;margin:4px 0 2px}
 </style>
 </head>
 <body>
@@ -476,7 +477,7 @@
     afterRender();
   }
   function hero() {
-    return `<div class="hero"><div class="brandmark">${logoHtml()}<div><h1>${esc(marca().empresa)}</h1><div class="sub">${S.data && S.data.suscripcion && S.data.suscripcion.acceso ? `Acceso: <b>${esc(S.data.suscripcion.acceso)}</b> · ` : ''}Panel de administración · Checador con GPS</div>${marca().demo ? `<div class="demo-tip">👈 Aquí aparecen el logo y el nombre de <b>tu empresa</b></div>` : ''}</div></div>
+    return `<div class="hero"><div class="brandmark">${logoHtml()}<div><h1>${esc(marca().empresa)}</h1>${S.data && S.data.suscripcion && S.data.suscripcion.alterno ? '<div class="alt-tag">PANEL ALTERNATIVO</div>' : ''}<div class="sub">${S.data && S.data.suscripcion && S.data.suscripcion.acceso ? `Acceso: <b>${esc(S.data.suscripcion.acceso)}</b> · ` : ''}Panel de administración · Checador con GPS</div>${marca().demo ? `<div class="demo-tip">👈 Aquí aparecen el logo y el nombre de <b>tu empresa</b></div>` : ''}</div></div>
       ${S.token ? `<div class="row" style="position:relative;z-index:1"><span class="small" style="opacity:.85">${esc((S.yo && (S.yo.nombre || S.yo.email)) || '')}${esAdmin() ? ' · Administrador' : ''}</span>${S.data ? `<button class="btn sm" data-act="reload" ${S.loading ? 'disabled' : ''}>${S.loading ? 'Actualizando…' : 'Actualizar'}</button>` : ''}<button class="btn sm" data-act="logout">Salir</button></div>` : ''}</div>`;
   }
 
