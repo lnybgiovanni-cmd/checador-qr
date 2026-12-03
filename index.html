@@ -329,7 +329,7 @@
     if (a && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) { S.pendingRender = true; return; }
     render();
   }
-  app.addEventListener('input', e => { if (e.target.id === 'ubRadio' && +e.target.value > 50) { e.target.value = 50; toast('El radio máximo es de 50 metros'); } if (e.target.id === 'ubRadio' && S.ubRadio) S.ubRadio(Math.max(10, Math.min(50, +e.target.value || 50))); if (S.ubEdit && e.target.form && e.target.form.id === 'fUbic' && e.target.name === 'nombre') S.ubEdit.nombre = e.target.value; if (S.sup && e.target.id === 'supMot') S.sup.motivo = e.target.value; { const fm = e.target.form; if (fm && (fm.id === 'fNt' || fm.id === 'fAdd')) { const pref = fm.id === 'fNt' ? 'nt' : 'add', b = document.getElementById(pref + 'IdBase'); if (b) { if (e.target === b) { b.dataset.manual = b.value ? '1' : ''; const v = limpiarId(b.value); if (v !== b.value) b.value = v; } else if (e.target.name === 'nombre' && !b.dataset.manual) b.value = idSugerido(e.target.value); pintarId(fm); } } } if (S.sup && e.target.form && e.target.form.id === 'fSup' && e.target.name === 'geo') S.sup.geo = e.target.checked; });
+  app.addEventListener('input', e => { if (e.target.id === 'ubRadio' && +e.target.value > 50) { e.target.value = 50; toast('El radio máximo es de 50 metros'); } if (e.target.id === 'ubRadio' && S.ubRadio) S.ubRadio(Math.max(10, Math.min(50, +e.target.value || 50))); if (S.ubEdit && e.target.form && e.target.form.id === 'fUbic' && e.target.name === 'nombre') S.ubEdit.nombre = e.target.value; if (S.sup && e.target.id === 'supMot') S.sup.motivo = e.target.value; { const fm = e.target.form; if (fm && (fm.id === 'fNt' || fm.id === 'fAdd')) { const pref = fm.id === 'fNt' ? 'nt' : 'add', b = document.getElementById(pref + 'IdBase'); if (b) { if (e.target === b) { b.dataset.manual = b.value ? '1' : ''; const v = limpiarId(b.value); if (v !== b.value) b.value = v; } else if (e.target.name === 'nombre' && !b.dataset.manual) b.value = idSugerido(e.target.value); } } } if (S.sup && e.target.form && e.target.form.id === 'fSup' && e.target.name === 'geo') S.sup.geo = e.target.checked; });
   app.addEventListener('focusout', () => setTimeout(() => { if (S.pendingRender) { S.pendingRender = false; render(); } }, 0));
 
   // ---------- acceso al servidor ----------
@@ -598,21 +598,12 @@
   function areasEmp() { const su = D().suscripcion; return su && su.areas && su.areas.length > 1 ? su.areas : null; }
   const limpiarId = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '').slice(0, 20);
   function idSugerido(nombre) { const p = String(nombre || '').trim().split(/\s+/).filter(Boolean); return limpiarId((p[0] || '') + (p[1] || '')); }
-  function idDigitoActual() { const a = areasEmp(); if (!a) return '1'; const i = a.findIndex(x => x.slug === EMP); return i === 1 ? '2' : '1'; }
   function campoId(pref) {
     if (!areasEmp()) return `<label class="f">No. de empleado<input type="text" name="num_empleado" style="width:120px"></label>`;
-    const dig = idDigitoActual();
-    return `<label class="f">ID de empleado *<input type="text" name="id_base" id="${pref}IdBase" required minlength="2" maxlength="20" placeholder="ej. juanperez" style="width:150px" autocomplete="off" autocapitalize="off"></label>
-      <label class="f">Termina en *<select name="id_dig" id="${pref}IdDig" style="width:80px"><option value="1" ${dig === '1' ? 'selected' : ''}>1</option><option value="2" ${dig === '2' ? 'selected' : ''}>2</option></select></label>
-      <div class="small" style="align-self:center;padding-top:16px">ID: <b id="${pref}IdFinal">—</b></div>`;
+    return `<label class="f">ID de empleado *<input type="text" name="num_empleado" id="${pref}IdBase" required minlength="3" maxlength="21" pattern="[a-z0-9]*[12]" title="Agrega 1 o 2 al final del ID (por ejemplo juanperez1)" placeholder="ej. juanperez1" style="width:170px" autocomplete="off" autocapitalize="off"></label>`;
   }
-  // el ID que se guarda: letras + 1 o 2 (o el número libre si la empresa tiene una sola cuenta)
-  function idDe(fd) { const b = limpiarId(fd.get('id_base')); return b ? b + String(fd.get('id_dig') || '1') : String(fd.get('num_empleado') || '').trim(); }
-  function pintarId(form) {
-    if (!form) return; const pref = form.id === 'fNt' ? 'nt' : 'add';
-    const b = document.getElementById(pref + 'IdBase'), d = document.getElementById(pref + 'IdDig'), o = document.getElementById(pref + 'IdFinal');
-    if (b && d && o) { const v = limpiarId(b.value); o.textContent = v ? v + d.value : '—'; }
-  }
+  // el ID que se guarda (limpio de acentos, espacios y mayúsculas si la empresa tiene dos cuentas)
+  function idDe(fd) { const v = String(fd.get('num_empleado') || '').trim(); return areasEmp() ? limpiarId(v) : v; }
   async function ntGuardar(f) {
     if (S.busy) return;
     const fd = new FormData(f); const g = k => String(fd.get(k) || '').trim();
@@ -1422,7 +1413,6 @@
   });
   app.addEventListener('change', async e => {
     const el = e.target;
-    if ((el.id === 'ntIdDig' || el.id === 'addIdDig') && el.form) { pintarId(el.form); return; }
     if (el.id === 'supMid' && S.sup) { S.sup.mid = el.value; const mt = document.getElementById('supMot'); if (mt) S.sup.motivo = mt.value; render(); return; }
     if (el.id === 'ubCoords') { const c = parseCoords(el.value); if (c && S.ubPoner) S.ubPoner(c.lat, c.lng, true); else if (el.value.trim()) toast('No reconocí las coordenadas. Ej.: 24.02770, -104.65320'); return; }
     if (el.id === 'logoFile' && el.files && el.files[0]) { try { S.logoNuevo = await reducirImagen(el.files[0]); toast('Logo listo. Toca “Guardar marca”.'); } catch (_) { toast('No se pudo leer la imagen'); } return; }
