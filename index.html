@@ -562,7 +562,7 @@
           <div style="flex-basis:100%"><button class="btn primary" type="submit" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Guardando…' : 'Guardar y continuar →'}</button></div>
         </form>`;
     } else if (nt.paso === 2) {
-      cuerpo = `${nt.remoto ? `<div class="note" style="margin-bottom:12px"><b>${esc(nt.nombre)}</b> quedó registrado en la cuenta <b>“${esc(nt.area)}”</b>. Puedes terminar aquí de asignarle su celular; después lo verás en esa cuenta.</div>` : ''}<h2>Paso 2 · Que ${nombreCorto} escanee el código QR</h2>
+      cuerpo = `${nt.cambio ? `<div class="note" style="margin-bottom:12px">📱 <b>Cambio de celular de ${esc(nt.nombre)}.</b> Su celular anterior ya quedó desactivado. Pídele que escanee el QR con su <b>celular nuevo</b>${D().config && D().config.pedir_biometria ? ' y registre su Face ID o huella cuando se lo pida' : ''}.</div>` : ''}${nt.remoto ? `<div class="note" style="margin-bottom:12px"><b>${esc(nt.nombre)}</b> quedó registrado en la cuenta <b>“${esc(nt.area)}”</b>. Puedes terminar aquí de asignarle su celular; después lo verás en esa cuenta.</div>` : ''}<h2>Paso 2 · Que ${nombreCorto} escanee el código QR</h2>
         <div class="nt-qr"><div class="qrbox" style="width:220px;height:220px"><canvas id="ntQR" width="220" height="220"></canvas></div>
         <div><p style="margin-top:0">Pídele al trabajador que, <b>con su propio celular</b>:</p>
           <ol class="nt-lista">
@@ -586,14 +586,14 @@
       const val = (D().escaneos || []).filter(x => x.maestro_id === m.id && x.fecha === hoy && x.valido);
       const cels = nt.remoto ? (nt.codigo ? [{ codigo: nt.codigo }] : []) : D().dispositivos.filter(d => d.maestro_id === m.id);
       cuerpo = `<h2>Paso 4 · Primera checada</h2>
-        <div class="nt-ok">✅ <b>${esc(m.nombre)}</b> ya está dado de alta${cels.length ? ` con su celular <b>${esc(cels.map(d => d.codigo).join(', '))}</b>` : ''}.</div>
+        <div class="nt-ok">✅ <b>${esc(m.nombre)}</b> ${nt.cambio ? 'ya tiene registrado su celular nuevo' : 'ya está dado de alta'}${cels.length ? ` ${nt.cambio ? '' : 'con su celular '}<b>${esc(cels.map(d => d.codigo).join(', '))}</b>` : ''}.</div>
         ${nt.remoto ? `<p>Su registro y sus checadas se ven en la cuenta <b>“${esc(nt.area)}”</b>. Pídele que vuelva a escanear el QR y toque <b>“Registrar”</b>: debe aparecerle su nombre.</p>` : val.length ? `<p>Su primer registro de hoy ya quedó: <b>entrada a las ${esc(val[0].hora.slice(0, 5))}</b>${val[0].lugar ? ` en ${esc(val[0].lugar)}` : ''}. El escaneo con el que se registró el celular cuenta como su entrada.</p>`
           : `<p>Pídele que vuelva a escanear el QR y toque <b>“Registrar”</b>: ahora debe aparecerle su nombre y la palabra <b>ENTRADA</b>. Si está fuera del lugar de trabajo, el sistema no lo dejará checar.</p>`}
         <div class="note small"><b>A partir de ahora</b>, cada día: escanea el QR al llegar (entrada) y al irse (salida). La hora la pone el servidor.<br>
           Si algún día olvida su celular, usa <b>“Registro por supervisor”</b> en el Reporte quincenal. Si cambia de celular, repite los pasos 2 y 3.</div>
         <div class="row" style="margin-top:12px"><button class="btn primary" data-act="ntOtro">+ Dar de alta otro trabajador</button><button class="btn" data-act="reload">🔄 Actualizar</button><button class="btn link" data-act="tab" data-id="maestros">Ver lista de trabajadores</button></div>`;
     }
-    return `<div class="card">${ntPasos(nt.paso)}${cuerpo}</div>`;
+    return `<div class="card">${nt.cambio ? '<h2 style="margin-top:0">📱 Cambio de celular</h2>' : ''}${ntPasos(nt.paso)}${cuerpo}</div>`;
   }
   function areasEmp() { const su = D().suscripcion; return su && su.areas && su.areas.length > 1 ? su.areas : null; }
   async function ntGuardar(f) {
@@ -1081,7 +1081,7 @@
           : '<span class="pill p-mute">Sin celular</span>';
         const acciones = m.baja ? `<span class="muted small">Baja ${esc(m.baja)}</span> <button class="btn sm" data-act="reactivar" data-id="${esc(m.id)}">Reactivar</button>`
           : S.confirmBaja === m.id ? `<form id="fBaja" data-id="${esc(m.id)}" class="row" style="flex-wrap:nowrap"><input type="date" name="baja" value="${esc(hoy)}" required><button class="btn sm danger solid" type="submit">Dar de baja</button><button class="btn sm" type="button" data-act="bajaNo">No</button></form>`
-          : `<button class="btn sm danger" data-act="baja" data-id="${esc(m.id)}">Baja</button>`;
+          : `<button class="btn sm" data-act="cambiarCel" data-id="${esc(m.id)}" title="Si perdió su celular o compró uno nuevo">📱 Cambiar celular</button> <button class="btn sm danger" data-act="baja" data-id="${esc(m.id)}">Baja</button>`;
         return `<tr class="${m.baja ? 'baja' : ''}"><td><input type="text" data-mid="${esc(m.id)}" data-field="nombre" value="${esc(m.nombre)}" style="min-width:170px"></td>${variosPatrones() ? `<td><select data-mid="${esc(m.id)}" data-field="patron_id">${patrones().filter(pt => pt.activo || pt.id === m.patron_id).map(pt => `<option value="${pt.id}" ${pt.id === m.patron_id ? 'selected' : ''}>${esc(nombrePatron(pt))}</option>`).join('')}</select></td>` : ''}
           <td><input type="text" data-mid="${esc(m.id)}" data-field="num_empleado" value="${esc(m.num_empleado || '')}" style="width:80px"></td>
           <td><input type="time" data-mid="${esc(m.id)}" data-field="entrada" value="${esc(m.entrada || '')}"></td>
@@ -1301,6 +1301,17 @@
       }
       case 'descartar': await op('dispositivo_quitar', { id }, 'Código descartado'); break;
       case 'quitarCel': await op('dispositivo_quitar', { id }, 'Celular desactivado'); break;
+      case 'cambiarCel': {
+        const m = maestroById(id); if (!m || S.busy) break;
+        const cs = D().dispositivos.filter(d => d.maestro_id === id);
+        if (!confirm(`¿Cambiar el celular de ${m.nombre}?\n\n${cs.length ? `Su celular actual (${cs.map(d => d.codigo).join(', ')}) se desactivará y ya no podrá checar con él, aunque alguien lo encuentre.\n\n` : ''}Después le pedirás que escanee el QR con su celular nuevo.`)) break;
+        S.busy = true; render();
+        try { for (const d of cs) await api('op', { op: 'dispositivo_quitar', datos: { id: d.id } }); }
+        catch (e) { S.busy = false; render(); if (!e.silent) toast(e.message); break; }
+        S.busy = false; S.nt = { paso: 2, mid: id, nombre: m.nombre, cambio: true }; S.tab = 'nuevo';
+        toast(cs.length ? 'Celular anterior desactivado' : 'Listo para registrar su celular'); await cargar(true); render(); window.scrollTo(0, 0);
+        break;
+      }
       case 'bioReset': if (confirm('¿Borrar el Face ID / huella registrado de este celular?\nEn su próxima checada el trabajador lo volverá a registrar.')) await op('dispositivo_bio_reset', { id }, 'Face ID / huella borrado'); break;
       case 'dia': {
         const m = maestroById(id); const d = +k; const cur = (m.dias || [1,2,3,4,5]).slice();
