@@ -177,10 +177,18 @@
           <label class="f">Correo del contacto<input type="email" name="contacto_email"></label>
           <label class="f" style="max-width:200px">Teléfono<input name="contacto_tel"></label>
         </div>
-        <h3>Acceso al panel</h3>
+        <h3>Cuentas de acceso (sub empresas)</h3>
+        <p class="muted small" style="margin-top:-4px">Cada cuenta tiene su propio panel y sus propios trabajadores. Las dos usan el mismo código QR y comparten la suscripción.</p>
         <div class="form">
-          <label class="f">Correo del encargado (con este entra al panel) *<input type="email" name="email_admin" required></label>
+          <label class="f" style="max-width:260px">Cuenta 1 · nombre<input name="acceso1" value="Tiempo completo" required></label>
+          <label class="f">Correo del encargado *<input type="email" name="email_admin" required placeholder="Ej. demo1@empresa.mx"></label>
           <label class="f">Nombre del encargado<input name="nombre_admin"></label>
+        </div>
+        <label class="row small" style="margin:10px 0"><input type="checkbox" name="dos" id="chkDos" checked> Crear también la segunda cuenta</label>
+        <div class="form" id="cuenta2">
+          <label class="f" style="max-width:260px">Cuenta 2 · nombre<input name="acceso2" value="Personal por horas"></label>
+          <label class="f">Correo del encargado<input type="email" name="email_admin2" placeholder="Ej. demo2@empresa.mx"></label>
+          <label class="f">Nombre del encargado<input name="nombre_admin2"></label>
         </div>
         <h3>Suscripción</h3>
         <div class="form">
@@ -194,6 +202,25 @@
       </form></div>`;
   }
   function msgBienvenida(c) {
+    if (c.extra) return `Hola${c.nombre_admin ? ' ' + c.nombre_admin : ''}, ya están listas las cuentas de ${c.empresa} en ChecaFlow.
+
+Cuenta "${c.acceso}":
+${BASE}?e=${c.slug}
+Usuario: ${c.email}
+Contraseña temporal: ${c.password}
+
+Cuenta "${c.extra.acceso}":
+${BASE}?e=${c.extra.slug}
+Usuario: ${c.extra.email}
+Contraseña temporal: ${c.extra.password}
+
+(Les recomiendo cambiar la contraseña al entrar, en Configuración.)
+Cada cuenta da de alta a sus propios trabajadores. Las dos usan el mismo código QR; cuando un trabajador lo escanea por primera vez, su celular aparece en ambas cuentas y lo asigna quien lo dio de alta.
+
+Enlace para que sus trabajadores chequen (es el que va en el código QR; lo pueden imprimir desde el panel):
+${BASE}checar.html?e=${c.slug}
+
+Cualquier duda, aquí estoy.`;
     return `Hola${c.nombre_admin ? ' ' + c.nombre_admin : ''}, ya está lista la cuenta de ${c.empresa} en ChecaFlow.
 
 Panel de administración:
@@ -213,10 +240,15 @@ Cualquier duda, aquí estoy.`;
       <div class="card"><h2>${c.titulo}</h2>
       <div class="cred">
         <p style="margin-top:0">Guarda la contraseña ahora: <b>no se vuelve a mostrar</b>. Si se pierde, puedes generar otra.</p>
+        ${c.extra ? `<h3 style="margin-top:0">Cuenta “${esc(c.acceso)}”</h3>` : ''}
         <div class="dl">
           <div><span>Usuario</span><code>${esc(c.email)}</code></div>
           <div><span>Contraseña temporal</span><code>${esc(c.password)}</code></div>
           ${c.slug ? `<div><span>Panel de la empresa</span><a href="${BASE}?e=${esc(c.slug)}" target="_blank" rel="noopener">${BASE}?e=${esc(c.slug)}</a></div>
+          ${c.extra ? `</div><h3>Cuenta “${esc(c.extra.acceso)}”</h3><div class="dl">
+          <div><span>Usuario</span><code>${esc(c.extra.email)}</code></div>
+          <div><span>Contraseña temporal</span><code>${esc(c.extra.password)}</code></div>
+          <div><span>Panel</span><a href="${BASE}?e=${esc(c.extra.slug)}" target="_blank" rel="noopener">${BASE}?e=${esc(c.extra.slug)}</a></div>` : ''}
           <div><span>Página para checar (QR)</span><a href="${BASE}checar.html?e=${esc(c.qr || c.slug)}" target="_blank" rel="noopener">${BASE}checar.html?e=${esc(c.qr || c.slug)}</a>${c.qr ? '<div class="small muted">Es el mismo QR de toda la empresa; al escanear por primera vez, el trabajador elige su área.</div>' : ''}</div>` : ''}
         </div>
       </div>
@@ -396,6 +428,7 @@ Cualquier duda, aquí estoy.`;
   });
   app.addEventListener('change', async ev => {
     const t = ev.target;
+    if (t.id === 'chkDos') { document.getElementById('cuenta2').style.display = t.checked ? '' : 'none'; return; }
     if (t.id === 'logoFile' && t.files && t.files[0]) {
       if (t.files[0].size > 8e6) return toast('La imagen es muy grande (máximo 8 MB)');
       try { S.logoNuevo = await reducirImagen(t.files[0]); render(); } catch (x) { toast(x.message); }
@@ -418,8 +451,16 @@ Cualquier duda, aquí estoy.`;
         S.busy = false; await cargar(); return;
       }
       if (f.id === 'fNueva') {
+        if (fd.dos && !(fd.email_admin2 || '').trim()) throw new Error('Escribe el correo del encargado de la cuenta 2, o desmarca "Crear también la segunda cuenta".');
         const r = await op('empresa_crear', { ...fd, plan_id: +fd.plan_id });
-        S.cred = { titulo: `${fd.nombre} quedó dada de alta`, email: r.email, password: r.password, slug: r.slug, empresa: fd.nombre, nombre_admin: fd.nombre_admin, id: r.id };
+        let r2 = null;
+        if (fd.dos) {
+          await op('empresa_editar', { empresa_id: r.id, acceso: fd.acceso1 });
+          try { r2 = await op('acceso_crear', { empresa_id: r.id, acceso: fd.acceso2 || 'Cuenta 2', email_admin: fd.email_admin2, nombre_admin: fd.nombre_admin2 }); }
+          catch (x) { toast('La empresa se creó, pero la cuenta 2 no: ' + x.message + ' Créala desde el detalle de la empresa.'); }
+        }
+        S.cred = { titulo: `${fd.nombre} quedó dada de alta`, email: r.email, password: r.password, slug: r.slug, empresa: fd.nombre, nombre_admin: fd.nombre_admin, id: r.id,
+          acceso: fd.dos ? fd.acceso1 : '', extra: r2 ? { acceso: fd.acceso2, email: r2.email, password: r2.password, slug: r2.slug, nombre_admin: fd.nombre_admin2 } : null };
         S.vista = 'cred'; S.busy = false; await cargar(); window.scrollTo(0, 0); return;
       }
       if (f.id === 'fRenovar') {
