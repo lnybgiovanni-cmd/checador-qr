@@ -198,6 +198,7 @@
           <label class="f">Nota del pago<input name="nota_pago" placeholder="Ej. transferencia, factura A-123"></label>
         </div>
         <label class="f" style="margin-top:12px">Notas internas<textarea name="notas" rows="2"></textarea></label>
+        <label class="row small" style="margin-top:12px;gap:8px"><input type="checkbox" name="prueba"> <b>Empresa de prueba</b> (para demostraciones: no se suma a tus ingresos ni a tus estadísticas)</label>
         <div style="margin-top:14px"><button class="btn verde" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Creando…' : 'Dar de alta la empresa'}</button></div>
       </form></div>`;
   }
@@ -452,7 +453,7 @@ Cualquier duda, aquí estoy.`;
       }
       if (f.id === 'fNueva') {
         if (fd.dos && !(fd.email_admin2 || '').trim()) throw new Error('Escribe el correo del encargado de la cuenta 2, o desmarca "Crear también la segunda cuenta".');
-        const r = await op('empresa_crear', { ...fd, plan_id: +fd.plan_id });
+        const r = await op('empresa_crear', { ...fd, plan_id: +fd.plan_id, prueba: !!fd.prueba });
         let r2 = null;
         if (fd.dos) {
           await op('empresa_editar', { empresa_id: r.id, acceso: fd.acceso1 });
