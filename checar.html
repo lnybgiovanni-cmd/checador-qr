@@ -75,8 +75,44 @@
     }
     return t;
   }
+  // ---------- Face ID / huella (WebAuthn) ----------
+  let marcaAct = null, bioOpts = null, bioCargando = null;
+  const b64uAbuf = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0)).buffer;
+  const abufAb64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const bioSoportado = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
+  function prepararBio() {
+    if (!marcaAct || !marcaAct.biometria || !bioSoportado()) { bioOpts = null; return Promise.resolve(null); }
+    bioCargando = api({ accion: 'bio_opciones', dev: dispositivo() }).then(j => (bioOpts = j)).catch(() => (bioOpts = null)).finally(() => { bioCargando = null; });
+    return bioCargando;
+  }
+  async function pedirBio(o) {
+    const op = o.opciones;
+    if (o.modo === 'reg') {
+      const c = await navigator.credentials.create({ publicKey: {
+        ...op, challenge: b64uAbuf(op.challenge), user: { ...op.user, id: b64uAbuf(op.user.id) },
+        excludeCredentials: (op.excludeCredentials || []).map(x => ({ ...x, id: b64uAbuf(x.id) })) } });
+      return { id: c.id, rawId: abufAb64u(c.rawId), type: c.type, authenticatorAttachment: c.authenticatorAttachment || undefined,
+        response: { clientDataJSON: abufAb64u(c.response.clientDataJSON), attestationObject: abufAb64u(c.response.attestationObject),
+          transports: c.response.getTransports ? c.response.getTransports() : [] }, clientExtensionResults: c.getClientExtensionResults ? c.getClientExtensionResults() : {} };
+    }
+    const c = await navigator.credentials.get({ publicKey: { ...op, challenge: b64uAbuf(op.challenge), allowCredentials: (op.allowCredentials || []).map(x => ({ ...x, id: b64uAbuf(x.id) })) } });
+    return { id: c.id, rawId: abufAb64u(c.rawId), type: c.type, authenticatorAttachment: c.authenticatorAttachment || undefined,
+      response: { clientDataJSON: abufAb64u(c.response.clientDataJSON), authenticatorData: abufAb64u(c.response.authenticatorData),
+        signature: abufAb64u(c.response.signature), userHandle: c.response.userHandle ? abufAb64u(c.response.userHandle) : undefined },
+      clientExtensionResults: c.getClientExtensionResults ? c.getClientExtensionResults() : {} };
+  }
+  function pantallaBio(titulo, texto, conSaltar) {
+    app.innerHTML = `<div class="card info"><div class="icon">🔒</div><div class="titulo">${titulo}</div>
+      <div class="linea">${texto}</div>
+      <button class="btn" id="btnBio">Confirmar con Face ID o huella</button>
+      ${conSaltar ? '<button class="btn sec" id="btnSinBio">Registrar sin verificar (quedará marcado)</button>' : ''}</div>`;
+    document.getElementById('btnBio').onclick = () => registrar();
+    const s = document.getElementById('btnSinBio'); if (s) s.onclick = () => registrar(undefined, true);
+  }
+
   function aplicarMarca(m) {
     if (!m) return;
+    marcaAct = m;
     ls.set(PFX + 'marca', JSON.stringify(m));
     const r = document.documentElement.style;
     if (m.color1) { r.setProperty('--c1', m.color1); document.querySelector('meta[name=theme-color]').content = m.color1; }
@@ -147,15 +183,34 @@
       registrar(b.dataset.slug);
     });
   }
-  async function registrar(area) {
+  async function registrar(area, sinBio) {
     if (enviando) return;
+    let bio = null;
+    if (!sinBio && marcaAct && marcaAct.biometria && bioSoportado()) {
+      if (!bioOpts) {  // las opciones aún no llegan: se piden y se vuelve a tocar el botón (el celular exige un toque)
+        app.innerHTML = `<div class="card info"><div class="spin"></div><div class="linea">Preparando verificación…</div></div>`;
+        await (bioCargando || prepararBio());
+        if (bioOpts && bioOpts.modo !== 'no') { pantallaBio('VERIFICA QUE ERES TÚ', 'Tu empresa pide confirmar tu identidad con el <b>Face ID o la huella</b> de tu celular.'); return; }
+      }
+      if (bioOpts && bioOpts.modo !== 'no') {
+        const o = bioOpts; bioOpts = null;
+        try { bio = await pedirBio(o); }
+        catch (e) {
+          prepararBio();
+          pantallaBio('NO SE CONFIRMÓ', o.modo === 'reg'
+            ? 'Para registrar tu celular con Face ID o huella, toca el botón y sigue las indicaciones de tu celular. Tu celular necesita tener bloqueo de pantalla con huella o rostro.'
+            : 'Se canceló la verificación o no coincidió. Inténtalo de nuevo.', true);
+          return;
+        }
+      }
+    }
     enviando = true;
     app.innerHTML = `<div class="card info"><div class="spin"></div><div class="linea">Registrando…</div></div>`;
     try {
-      const j = await api({ accion: 'checar', dev: dispositivo(), lat: fix ? fix.lat : null, lng: fix ? fix.lng : null, acc: fix ? fix.acc : null, area: typeof area === 'string' ? area : '' });
+      const j = await api({ accion: 'checar', dev: dispositivo(), lat: fix ? fix.lat : null, lng: fix ? fix.lng : null, acc: fix ? fix.acc : null, area: typeof area === 'string' ? area : '', ...(bio ? { bio } : {}) });
       aplicarMarca(j.marca);
       if (j.elegir) { enviando = false; pintarElegir(j.elegir); return; }
-      resultado = j; pintarResultado(j);
+      resultado = j; pintarResultado(j); prepararBio();
       if (j.r && ['entrada', 'salida', 'salida_act', 'ya_entrada', 'ya_salida', 'pendiente'].includes(j.r.estado)) detenerGPS();
     } catch (e) {
       resultado = { error: e.message }; pintarResultado(resultado);
@@ -166,6 +221,7 @@
     const r = j.r || {}; const f = (j.fecha || '').replace(/^./, c => c.toUpperCase());
     const lugar = r.lugar ? `<div class="lugar">📍 ${esc(r.lugar)}${r.distancia != null ? ' · a ' + dist(r.distancia) : ''}</div>` : '';
     switch (r.estado) {
+      case 'bio_fallo': return { t: 'bad', i: '🔒', titulo: 'NO SE PUDO VERIFICAR', f, lineas: [esc(r.motivo || 'No se confirmó tu identidad.'), 'Toca el botón para intentarlo de nuevo.'], retry: true };
       case 'pendiente': return { t: 'info', i: '📱', titulo: 'CELULAR NUEVO', f, grande: r.codigo, lineas: ['Muéstrale este código al encargado para registrar tu celular.', 'Cuando te avise, vuelve a escanear el QR y toca “Registrar”.'] };
       case 'entrada': return { t: r.retardo > 0 ? 'warn' : 'ok', i: r.retardo > 0 ? '!' : '✓', titulo: 'ENTRADA REGISTRADA', f, nombre: r.nombre, grande: r.hora, lineas: [r.retardo > 0 ? `Retardo de ${r.retardo} min` : 'A tiempo', r.prog_e ? `Horario ${r.prog_e}–${r.prog_s || ''}` : '', 'Al salir, vuelve a escanear.'], extra: lugar };
       case 'salida': case 'salida_act': return { t: 'ok', i: '✓', titulo: r.estado === 'salida' ? 'SALIDA REGISTRADA' : 'SALIDA ACTUALIZADA', f, nombre: r.nombre, grande: r.hora, lineas: [`Entrada: ${r.entrada}`, `Tiempo trabajado: ${dur(r.minutos)}`], extra: lugar };
@@ -184,13 +240,14 @@
     app.innerHTML = `<div class="card ${v.t}"><div class="icon">${v.i}</div><div class="titulo">${v.titulo}</div>${v.f ? `<div class="fecha">${esc(v.f)}</div>` : ''}
       ${v.nombre ? `<div class="nombre">${esc(v.nombre)}</div>` : ''}${v.grande ? `<div class="grande">${esc(v.grande)}</div>` : ''}
       ${v.lineas.filter(Boolean).map(l => `<div class="linea">${l}</div>`).join('')}${v.extra || ''}
+      ${j.r && j.r.verificado === true ? '<div class="linea" style="font-weight:700">🔒 Verificado con Face ID / huella</div>' : j.r && j.r.verificado === false ? '<div class="linea" style="opacity:.8">⚠ Registrado sin verificación de Face ID / huella</div>' : ''}
       ${v.ayuda ? ayudaPermiso() : ''}
       ${v.retry ? '<button class="btn" id="btnOtra">Intentar de nuevo</button>' : ''}</div>`;
     const b = document.getElementById('btnOtra');
     if (b) b.onclick = () => { resultado = null; if (!watchId) { fix = null; iniciarGPS(); } pintarInicio(); };
   }
 
-  api({ accion: 'marca' }).then(j => aplicarMarca(j.marca)).catch(() => {});
+  api({ accion: 'marca' }).then(j => { aplicarMarca(j.marca); prepararBio(); }).catch(() => {});
   dispositivo();
   iniciarGPS();
   pintarInicio();
