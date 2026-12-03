@@ -259,7 +259,7 @@
     if (b) b.onclick = () => { resultado = null; if (!watchId) { fix = null; iniciarGPS(); } pintarInicio(); };
   }
 
-  api({ accion: 'marca' }).then(j => { aplicarMarca(j.marca); prepararBio(); }).catch(() => {});
+  api({ accion: 'marca', dev: dispositivo() }).then(j => { aplicarMarca(j.marca); prepararBio(); }).catch(() => {});
   dispositivo();
   iniciarGPS();
   pintarInicio();
