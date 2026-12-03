@@ -639,6 +639,83 @@
     if (!xs.length) return '';
     return xs.some(x => x.verificado === false) ? ' <span class="pill p-warn" title="Al menos una checada se registró sin Face ID / huella">⚠ Sin verificar</span>' : ' <span class="pill p-ok" title="Checadas confirmadas con Face ID / huella">🔒</span>';
   }
+  const PROGRAMAS = { contpaqi: 'CONTPAQi Nóminas', noi: 'Aspel NOI', generico: 'Otro programa (Excel genérico)' };
+  const NOM_DEF = { programa: 'generico', falta: 'FINJ', falta_just: 'FJUS', retardo: 'RET', he_dobles: 'HE2', he_triples: 'HE3', tope_dobles: 9 };
+  const nomCfg = () => ({ ...NOM_DEF, ...((D().config || {}).nomina || {}) });
+  function cardNomina() {
+    const n = nomCfg();
+    return `<div class="card"><h2>🧾 Programa de nómina</h2>
+      <p class="muted small" style="margin-top:-6px">Elige el programa con el que tu contador calcula la nómina. En el Reporte quincenal aparecerá el botón <b>“Exportar a nómina”</b>, que genera un archivo de Excel con las faltas, retardos y horas extra de la quincena para importarlo en ese programa.</p>
+      <form id="fNomina">
+        <div class="editgrid">
+          <label class="f" style="min-width:240px">Programa<select name="programa">${Object.entries(PROGRAMAS).map(([k, v]) => `<option value="${k}" ${n.programa === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        </div>
+        <p class="small" style="margin:12px 0 6px"><b>Claves de tus conceptos</b> <span class="muted">(escribe las mismas claves que tienes dadas de alta en tu programa de nómina; tu contador las conoce)</span></p>
+        <div class="editgrid">
+          <label class="f">Falta injustificada<input name="falta" value="${esc(n.falta)}" style="width:110px"></label>
+          <label class="f">Falta justificada<input name="falta_just" value="${esc(n.falta_just)}" style="width:110px"></label>
+          <label class="f">Retardo<input name="retardo" value="${esc(n.retardo)}" style="width:110px"></label>
+          <label class="f">Horas extra dobles<input name="he_dobles" value="${esc(n.he_dobles)}" style="width:110px"></label>
+          <label class="f">Horas extra triples<input name="he_triples" value="${esc(n.he_triples)}" style="width:110px"></label>
+          <label class="f">Horas dobles por semana<input type="number" name="tope_dobles" min="0" max="20" value="${esc(n.tope_dobles)}" style="width:90px"></label>
+          <button class="btn primary" type="submit">Guardar</button>
+        </div>
+        <p class="muted small" style="margin-bottom:0">El trabajador se identifica con su <b>número de empleado</b>, que debe ser igual a la clave que tiene en el programa de nómina. Las horas extra de cada semana se pagan dobles hasta el tope indicado y las que pasen, triples (art. 67 y 68 LFT). Revisa con tu contador la primera importación.</p>
+      </form></div>`;
+  }
+  function semanaDe(k) { const d = parseKey(k); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return keyOf(d); }
+  function incidenciasNomina() {
+    const p = S.periodo; const idx = indices(); const n = nomCfg(); const tope = (+n.tope_dobles || 0) * 60;
+    return maestrosDePeriodo(p).map(m => {
+      const r = resumen(m, p, idx);
+      const porSemana = {};
+      for (const d of r.dias) if (d.extra > 0) porSemana[semanaDe(d.k)] = (porSemana[semanaDe(d.k)] || 0) + d.extra;
+      let dobles = 0, triples = 0;
+      for (const min of Object.values(porSemana)) { dobles += Math.min(min, tope); triples += Math.max(0, min - tope); }
+      return { m, t: r.t, dias: r.dias, dobles: Math.round(dobles / 60 * 100) / 100, triples: Math.round(triples / 60 * 100) / 100,
+        faltas: r.dias.filter(d => d.falta), justif: r.dias.filter(d => d.justificada), retardos: r.dias.filter(d => d.retardo && !d.j) };
+    });
+  }
+  function exportarNomina() {
+    if (typeof XLSX === 'undefined') return toast('No se pudo cargar el generador de Excel. Revisa tu internet.');
+    const p = S.periodo, n = nomCfg(), rows = incidenciasNomina();
+    const sinNum = rows.filter(x => !String(x.m.num_empleado || '').trim());
+    if (sinNum.length && !confirm(`${sinNum.length} trabajador(es) no tienen número de empleado (${sinNum.slice(0, 3).map(x => x.m.nombre).join(', ')}${sinNum.length > 3 ? '…' : ''}).\nEl programa de nómina no podrá identificarlos. ¿Exportar de todos modos?`)) return;
+    const r0 = periodRange(p); const fmx = k => k.split('-').reverse().join('/');
+    const clave = x => String(x.m.num_empleado || '').trim();
+    const wb = XLSX.utils.book_new();
+    const add = (nombre, aoa, cols) => { const s = XLSX.utils.aoa_to_sheet(aoa); s['!cols'] = cols.map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, s, nombre); };
+    const resumenAoA = [['Clave empleado', 'Nombre', 'Días laborables', 'Asistencias', 'Faltas injustificadas', 'Faltas justificadas', 'Retardos', 'Minutos de retardo', 'Horas extra dobles', 'Horas extra triples', 'Horas trabajadas']]
+      .concat(rows.map(x => [clave(x), x.m.nombre, x.t.laborables, x.t.asistencias, x.t.faltas, x.t.justificadas, x.t.retardos, x.t.minRetardo, x.dobles, x.triples, Math.round(x.t.minutos / 60 * 100) / 100]));
+    const incid = [];
+    for (const x of rows) {
+      for (const d of x.faltas) incid.push([clave(x), x.m.nombre, fmx(d.k), n.falta, 1, 'Falta injustificada']);
+      for (const d of x.justif) incid.push([clave(x), x.m.nombre, fmx(d.k), n.falta_just, 1, d.nota || 'Falta justificada']);
+      for (const d of x.retardos) incid.push([clave(x), x.m.nombre, fmx(d.k), n.retardo, d.retardo, `Retardo de ${d.retardo} min`]);
+    }
+    const movs = [];
+    for (const x of rows) {
+      if (x.dobles > 0) movs.push([clave(x), x.m.nombre, n.he_dobles, x.dobles, 'Horas extra dobles']);
+      if (x.triples > 0) movs.push([clave(x), x.m.nombre, n.he_triples, x.triples, 'Horas extra triples']);
+    }
+    if (n.programa === 'contpaqi') {
+      add('Incidencias', [['Código del empleado', 'Nombre', 'Fecha', 'Tipo de incidencia', 'Valor', 'Descripción']].concat(incid), [16, 30, 12, 18, 8, 34]);
+      add('Movimientos', [['Código del empleado', 'Nombre', 'Concepto', 'Valor (horas)', 'Descripción']].concat(movs), [16, 30, 12, 13, 22]);
+      add('Resumen', resumenAoA, [14, 30, 10, 10, 10, 10, 9, 10, 10, 10, 10]);
+    } else if (n.programa === 'noi') {
+      add('Faltas', [['Clave trabajador', 'Nombre', 'Fecha', 'Tipo de falta', 'Días', 'Descripción']].concat(incid.filter(r => r[3] !== n.retardo)), [16, 30, 12, 14, 6, 34]);
+      add('Movimientos', [['Clave trabajador', 'Nombre', 'Clave de percepción', 'Unidades (horas)', 'Descripción']].concat(movs), [16, 30, 18, 15, 22]);
+      add('Retardos', [['Clave trabajador', 'Nombre', 'Fecha', 'Clave', 'Minutos', 'Descripción']].concat(incid.filter(r => r[3] === n.retardo)), [16, 30, 12, 10, 8, 24]);
+      add('Resumen', resumenAoA, [14, 30, 10, 10, 10, 10, 9, 10, 10, 10, 10]);
+    } else {
+      add('Resumen', resumenAoA, [14, 30, 10, 10, 10, 10, 9, 10, 10, 10, 10]);
+      add('Incidencias', [['Clave empleado', 'Nombre', 'Fecha', 'Clave', 'Valor', 'Descripción']].concat(incid), [14, 30, 12, 10, 8, 34]);
+      add('Horas extra', [['Clave empleado', 'Nombre', 'Clave', 'Horas', 'Descripción']].concat(movs), [14, 30, 10, 8, 22]);
+    }
+    const prog = { contpaqi: 'CONTPAQi', noi: 'NOI', generico: 'Nomina' }[n.programa] || 'Nomina';
+    XLSX.writeFile(wb, `Incidencias_${prog}_${slug(marca().empresa)}_${r0.ini}_al_${r0.fin}.xlsx`);
+    toast(`Archivo para ${PROGRAMAS[n.programa]} descargado`);
+  }
   function cardPendientes() {
     const ps = pendientes(); if (!ps.length) return '';
     const ms = maestrosList(false);
@@ -988,7 +1065,7 @@
         <button class="btn sm" data-act="next" aria-label="Quincena siguiente">→</button>
         <button class="btn sm link" data-act="hoy">Quincena actual</button></div>
         <div class="row">${variosPatrones() ? `<select id="selPatron" title="Patrón"><option value="0">Todos los patrones</option>${patronesActivos().map(pt => `<option value="${pt.id}" ${S.patronFiltro === pt.id ? 'selected' : ''}>${esc(nombrePatron(pt))}</option>`).join('')}</select>` : ''}
-        <button class="btn red" data-act="xlsx">Descargar Excel</button></div></div>
+        <button class="btn" data-act="nominaXlsx" title="Faltas, retardos y horas extra para tu programa de nómina">🧾 Exportar a nómina</button> <button class="btn red" data-act="xlsx">Descargar Excel</button></div></div>
         ${esActual ? '' : `<div class="note" style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">Estás viendo una quincena ${keyOf(periodRange(p).start) < D().hoy ? 'anterior' : 'futura'}. <button class="btn sm primary" data-act="hoy">Ir a la quincena actual (${esc(periodLabel(actual))})</button></div>`}
         ${S.csvText != null ? `<div style="margin-top:12px"><div class="muted small" style="margin-bottom:6px">No se pudo descargar aquí. Copia este texto y pégalo en Excel:</div><textarea class="csv" readonly>${esc(S.csvText)}</textarea><div class="row" style="margin-top:6px"><button class="btn sm" data-act="copycsv">Copiar</button><button class="btn sm link" data-act="closecsv">Cerrar</button></div></div>` : ''}
       </div>`;
@@ -1095,7 +1172,7 @@
 
   function viewConfig() {
     const c = cfg(); const mk = marca();
-    return cardPlan() + `<div class="card"><h2>Código QR para checar</h2>
+    return cardPlan() + cardNomina() + `<div class="card"><h2>Código QR para checar</h2>
       <div class="qrbox"><canvas id="qrCanvas" width="260" height="260"></canvas>
         <div class="grow" style="min-width:240px">
           <p style="margin-top:0">Imprime este cartel y colócalo en la entrada (o en cada lugar de trabajo). Los trabajadores lo escanean con la <b>cámara</b> de su celular:</p>
@@ -1292,6 +1369,7 @@
       case 'cancelEdit': S.editDay = null; render(); break;
       case 'rmAjuste': if (await op('ajuste_quitar', { maestro_id: S.sel, fecha: k }, 'Corrección eliminada')) { S.editDay = null; render(); } break;
       case 'xlsx': await descargarExcel(); break;
+      case 'nominaXlsx': exportarNomina(); break;
       case 'copycsv': try { await navigator.clipboard.writeText(S.csvText || ''); toast('Copiado'); } catch (_) { toast('Selecciona el texto y cópialo manualmente'); } break;
       case 'closecsv': S.csvText = null; render(); break;
       case 'qrpng': await descargarCartel(); break;
@@ -1389,6 +1467,7 @@
       return;
     }
     if (f.id === 'fNt') { await ntGuardar(f); return; }
+    if (f.id === 'fNomina') { const g2 = new FormData(f); const o = {}; for (const k of ['programa', 'falta', 'falta_just', 'retardo', 'he_dobles', 'he_triples']) o[k] = String(g2.get(k) || '').trim().slice(0, 20); o.tope_dobles = Math.max(0, Math.min(20, parseInt(g2.get('tope_dobles'), 10) || 0)); await op('config_guardar', { nomina: o }, `Programa de nómina: ${PROGRAMAS[o.programa]}`); return; }
     if (f.id === 'fSup') { await registrarSup(f); return; }
     if (f.id === 'fBio') { await op('config_guardar', { pedir_biometria: !!new FormData(f).get('pedir') }, new FormData(f).get('pedir') ? 'Se pedirá Face ID o huella al checar' : 'Ya no se pedirá Face ID ni huella'); return; }
     if (f.id === 'fGps') { await op('config_guardar', { precision_max: parseInt(g('precision_max'), 10) || 150 }, 'Guardado'); return; }
