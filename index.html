@@ -329,7 +329,7 @@
     if (a && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) { S.pendingRender = true; return; }
     render();
   }
-  app.addEventListener('input', e => { if (e.target.id === 'ubRadio' && +e.target.value > 50) { e.target.value = 50; toast('El radio máximo es de 50 metros'); } if (e.target.id === 'ubRadio' && S.ubRadio) S.ubRadio(Math.max(10, Math.min(50, +e.target.value || 50))); if (S.ubEdit && e.target.form && e.target.form.id === 'fUbic' && e.target.name === 'nombre') S.ubEdit.nombre = e.target.value; if (S.sup && e.target.id === 'supMot') S.sup.motivo = e.target.value; if (S.sup && e.target.form && e.target.form.id === 'fSup' && e.target.name === 'geo') S.sup.geo = e.target.checked; });
+  app.addEventListener('input', e => { if (e.target.id === 'ubRadio' && +e.target.value > 50) { e.target.value = 50; toast('El radio máximo es de 50 metros'); } if (e.target.id === 'ubRadio' && S.ubRadio) S.ubRadio(Math.max(10, Math.min(50, +e.target.value || 50))); if (S.ubEdit && e.target.form && e.target.form.id === 'fUbic' && e.target.name === 'nombre') S.ubEdit.nombre = e.target.value; if (S.sup && e.target.id === 'supMot') S.sup.motivo = e.target.value; { const fm = e.target.form; if (fm && (fm.id === 'fNt' || fm.id === 'fAdd')) { const pref = fm.id === 'fNt' ? 'nt' : 'add', b = document.getElementById(pref + 'IdBase'); if (b) { if (e.target === b) { b.dataset.manual = b.value ? '1' : ''; const v = limpiarId(b.value); if (v !== b.value) b.value = v; } else if (e.target.name === 'nombre' && !b.dataset.manual) b.value = idSugerido(e.target.value); pintarId(fm); } } } if (S.sup && e.target.form && e.target.form.id === 'fSup' && e.target.name === 'geo') S.sup.geo = e.target.checked; });
   app.addEventListener('focusout', () => setTimeout(() => { if (S.pendingRender) { S.pendingRender = false; render(); } }, 0));
 
   // ---------- acceso al servidor ----------
@@ -551,7 +551,7 @@
         <p class="muted small" style="margin-top:-6px">Escribe sus datos y su horario. La hora de entrada es la que se usa para calcular los retardos.</p>
         <form id="fNt" class="editgrid">
           <label class="f grow" style="min-width:240px">Nombre completo<input type="text" name="nombre" required placeholder="Ej. María López Hernández" autocomplete="off"></label>
-          <label class="f">No. de empleado${areasEmp() ? ' *' : ''}<input type="text" name="num_empleado" id="ntNum" style="width:120px" ${areasEmp() ? 'required' : ''}></label>
+          ${campoId('nt')}
           <label class="f grow" style="min-width:160px">Puesto<input type="text" name="puesto" placeholder="Ej. Ventas"></label>
           <label class="f">Hora de entrada<input type="time" name="entrada" value="09:00" required></label>
           <label class="f">Hora de salida<input type="time" name="salida" value="18:00"></label>
@@ -596,6 +596,23 @@
     return `<div class="card">${nt.cambio ? '<h2 style="margin-top:0">📱 Cambio de celular</h2>' : ''}${ntPasos(nt.paso)}${cuerpo}</div>`;
   }
   function areasEmp() { const su = D().suscripcion; return su && su.areas && su.areas.length > 1 ? su.areas : null; }
+  const limpiarId = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '').slice(0, 20);
+  function idSugerido(nombre) { const p = String(nombre || '').trim().split(/\s+/).filter(Boolean); return limpiarId((p[0] || '') + (p[1] || '')); }
+  function idDigitoActual() { const a = areasEmp(); if (!a) return '1'; const i = a.findIndex(x => x.slug === EMP); return i === 1 ? '2' : '1'; }
+  function campoId(pref) {
+    if (!areasEmp()) return `<label class="f">No. de empleado<input type="text" name="num_empleado" style="width:120px"></label>`;
+    const dig = idDigitoActual();
+    return `<label class="f">ID de empleado *<input type="text" name="id_base" id="${pref}IdBase" required minlength="2" maxlength="20" placeholder="ej. juanperez" style="width:150px" autocomplete="off" autocapitalize="off"></label>
+      <label class="f">Termina en *<select name="id_dig" id="${pref}IdDig" style="width:80px"><option value="1" ${dig === '1' ? 'selected' : ''}>1</option><option value="2" ${dig === '2' ? 'selected' : ''}>2</option></select></label>
+      <div class="small" style="align-self:center;padding-top:16px">ID: <b id="${pref}IdFinal">—</b></div>`;
+  }
+  // el ID que se guarda: letras + 1 o 2 (o el número libre si la empresa tiene una sola cuenta)
+  function idDe(fd) { const b = limpiarId(fd.get('id_base')); return b ? b + String(fd.get('id_dig') || '1') : String(fd.get('num_empleado') || '').trim(); }
+  function pintarId(form) {
+    if (!form) return; const pref = form.id === 'fNt' ? 'nt' : 'add';
+    const b = document.getElementById(pref + 'IdBase'), d = document.getElementById(pref + 'IdDig'), o = document.getElementById(pref + 'IdFinal');
+    if (b && d && o) { const v = limpiarId(b.value); o.textContent = v ? v + d.value : '—'; }
+  }
   async function ntGuardar(f) {
     if (S.busy) return;
     const fd = new FormData(f); const g = k => String(fd.get(k) || '').trim();
@@ -604,7 +621,7 @@
     if (!dias.length) return toast('Marca al menos un día de trabajo');
     S.busy = true; const btn = f.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
     try {
-      const j = await api('op', { op: 'maestro_agregar', datos: { nombre, num_empleado: g('num_empleado'), puesto: g('puesto'), entrada: g('entrada'), salida: g('salida'), alta: g('alta'), patron_id: g('patron_id') || 1, dias } });
+      const j = await api('op', { op: 'maestro_agregar', datos: { nombre, num_empleado: idDe(fd), puesto: g('puesto'), entrada: g('entrada'), salida: g('salida'), alta: g('alta'), patron_id: g('patron_id') || 1, dias } });
       const r = j.r || {};
       S.busy = false; S.nt = { paso: 2, mid: r.id, nombre, remoto: !!r.remoto, area: r.area || '', area_slug: r.area_slug || '' };
       toast(r.remoto ? `${nombre} quedó en la cuenta “${r.area}”` : `${nombre} dado de alta`);
@@ -1140,7 +1157,7 @@
     const hoy = D().hoy;
     const add = `<div class="card"><div class="row between"><h2 style="margin:0">Agregar trabajador</h2><button class="btn sm primary" data-act="tab" data-id="nuevo">Usar el paso a paso</button></div><form id="fAdd" class="editgrid" style="margin-top:10px">
         <label class="f grow" style="min-width:200px">Nombre completo<input type="text" name="nombre" required placeholder="Ej. María López Hernández"></label>
-        <label class="f">No. de empleado${areasEmp() ? ' *' : ''}<input type="text" name="num_empleado" style="width:110px" ${areasEmp() ? 'required' : ''}></label>
+        ${campoId('add')}
         <label class="f">Puesto<input type="text" name="puesto" value="" style="width:130px"></label>
         <label class="f">Entrada<input type="time" name="entrada" value="07:00" required></label>
         <label class="f">Salida<input type="time" name="salida" value="14:00"></label>
@@ -1405,6 +1422,7 @@
   });
   app.addEventListener('change', async e => {
     const el = e.target;
+    if ((el.id === 'ntIdDig' || el.id === 'addIdDig') && el.form) { pintarId(el.form); return; }
     if (el.id === 'supMid' && S.sup) { S.sup.mid = el.value; const mt = document.getElementById('supMot'); if (mt) S.sup.motivo = mt.value; render(); return; }
     if (el.id === 'ubCoords') { const c = parseCoords(el.value); if (c && S.ubPoner) S.ubPoner(c.lat, c.lng, true); else if (el.value.trim()) toast('No reconocí las coordenadas. Ej.: 24.02770, -104.65320'); return; }
     if (el.id === 'logoFile' && el.files && el.files[0]) { try { S.logoNuevo = await reducirImagen(el.files[0]); toast('Logo listo. Toca “Guardar marca”.'); } catch (_) { toast('No se pudo leer la imagen'); } return; }
@@ -1488,11 +1506,11 @@
     if (f.id === 'fAdd') {
       const nombre = g('nombre'); if (!nombre) return;
       if (areasEmp()) {
-        try { const j = await api('op', { op: 'maestro_agregar', datos: { nombre, num_empleado: g('num_empleado'), puesto: g('puesto'), entrada: g('entrada'), salida: g('salida'), alta: g('alta'), patron_id: g('patron_id') || (S.patronFiltro || 1) } });
+        try { const j = await api('op', { op: 'maestro_agregar', datos: { nombre, num_empleado: idDe(fd), puesto: g('puesto'), entrada: g('entrada'), salida: g('salida'), alta: g('alta'), patron_id: g('patron_id') || (S.patronFiltro || 1) } });
           toast(j.r && j.r.remoto ? `${nombre} quedó en la cuenta “${j.r.area}”` : `${nombre} agregado`); f.reset(); await cargar(true); } catch (e) { if (!e.silent) toast(e.message); }
         return;
       }
-      if (await op('maestro_agregar', { nombre, num_empleado: g('num_empleado'), puesto: g('puesto'), entrada: g('entrada'), salida: g('salida'), alta: g('alta'), patron_id: g('patron_id') || (S.patronFiltro || 1) }, `${nombre} agregado`)) f.reset();
+      if (await op('maestro_agregar', { nombre, num_empleado: idDe(fd), puesto: g('puesto'), entrada: g('entrada'), salida: g('salida'), alta: g('alta'), patron_id: g('patron_id') || (S.patronFiltro || 1) }, `${nombre} agregado`)) f.reset();
     } else if (f.id === 'fAjuste') {
       const motivo = g('motivo'); if (!motivo) { toast('Escribe el motivo de la corrección'); return; }
       if (await op('ajuste_guardar', { maestro_id: S.sel, fecha: S.editDay, prog_e: g('prog_e'), prog_s: g('prog_s'), e: g('e'), s: g('s'), justificado: !!fd.get('j'), motivo }, 'Corrección guardada')) { S.editDay = null; render(); }
