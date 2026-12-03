@@ -121,6 +121,7 @@
   }
   function estadoPill(e) {
     if (e.es_demo) return '<span class="pill mute">Demo</span>';
+    if (e.ficticia) return '<span class="pill mute">Ejemplo</span>';
     if (e.estado !== 'activa') return '<span class="pill bad">Suspendida</span>';
     if (e.dias < 0) return '<span class="pill bad">Vencida</span>';
     if (e.dias <= 30) return `<span class="pill warn">Vence en ${e.dias} d</span>`;
@@ -128,8 +129,8 @@
   }
   function vEmpresas() {
     const d = S.data; if (!d) return '<div class="card">Cargando…</div>';
-    const es = d.empresas.filter(e => !e.es_demo && !e.principal_id);
-    const todos = d.empresas.filter(e => !e.es_demo);
+    const es = d.empresas.filter(e => !e.es_demo && !e.ficticia && !e.principal_id);
+    const todos = d.empresas.filter(e => !e.es_demo && !e.ficticia);
     const act = es.filter(e => e.estado === 'activa' && e.dias >= 0);
     const porVencer = es.filter(e => e.estado === 'activa' && e.dias >= 0 && e.dias <= 30);
     const f = S.filtro.toLowerCase();
