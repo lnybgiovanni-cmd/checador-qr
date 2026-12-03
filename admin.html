@@ -77,6 +77,8 @@
   const fecha = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
   const planTxt = p => p.empleados == null ? 'Ilimitado' : `Hasta ${p.empleados} empleados`;
   const planDe = id => (S.data && S.data.planes || []).find(p => p.id === id);
+  const prin_de = e => !!e.principal_id;
+  const hijos_de = e => (S.data.empresas || []).some(x => x.principal_id === e.id);
   let tt;
   function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 4000); }
 
@@ -93,7 +95,19 @@
   const op = (o, datos) => api('admin', { op: o, datos: datos || {} }).then(j => j.r);
   function salir() { S.token = null; S.yo = null; S.data = null; ls.set('cfa_token', null); ls.set('cfa_yo', null); render(); }
   async function cargar() { try { S.data = await op('resumen'); render(); } catch (e) { toast(e.message); } }
-  async function cargarDet(id) { try { S.det = await op('empresa_cuentas', { empresa_id: id }); render(); } catch (e) { toast(e.message); } }
+  async function cargarDet(id) {
+    try { const [d, mk] = await Promise.all([op('empresa_cuentas', { empresa_id: id }), op('empresa_marca_ver', { empresa_id: id })]); S.det = d; S.mk = mk; S.logoNuevo = undefined; render(); } catch (e) { toast(e.message); }
+  }
+  function reducirImagen(file) {
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => { const im = new Image(); im.onload = () => {
+        const max = 256, k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/png')); }; im.onerror = () => rej(new Error('No se pudo leer la imagen')); im.src = fr.result; };
+      fr.onerror = () => rej(new Error('No se pudo leer el archivo')); fr.readAsDataURL(file);
+    });
+  }
 
   // ---------- vistas ----------
   function vLogin() {
@@ -262,6 +276,20 @@ Cualquier duda, aquí estoy.`;
           ? '<button class="btn rojo" data-act="suspender">Suspender servicio</button><span class="muted small">Nadie de la empresa podrá entrar ni checar hasta que lo reactives.</span>'
           : '<button class="btn verde" data-act="reactivar">Reactivar servicio</button>'}</div>
       </div>`}
+      ${S.mk ? (() => { const lg = S.logoNuevo !== undefined ? S.logoNuevo : S.mk.logo; return `<div class="card"><h2>Logo y nombre de la empresa</h2>
+        <p class="muted small" style="margin-top:-6px">Es lo que ve la empresa en su panel y sus trabajadores al checar. La empresa también puede cambiarlo después desde su panel (Configuración).</p>
+        <form id="fMarca" class="form">
+          <div style="display:flex;align-items:center;gap:14px;min-width:260px">
+            <div style="width:84px;height:84px;border-radius:50%;background:#fff;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden">${lg ? `<img src="${esc(lg)}" alt="" style="max-width:76px;max-height:76px">` : '<span class="muted small">Sin logo</span>'}</div>
+            <div class="row" style="flex-direction:column;align-items:flex-start"><label class="btn sm" style="cursor:pointer">Subir logo<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden></label>
+              ${lg ? '<button type="button" class="btn sm rojo" data-act="quitarLogo">Quitar logo</button>' : ''}</div>
+          </div>
+          <label class="f">Nombre que se muestra<input name="nombre_visible" value="${esc(S.mk.nombre)}" required></label>
+          <label class="f" style="max-width:120px">Color principal<input type="color" name="color1" value="${esc(S.mk.color1 || '#0b2d6b')}" style="height:40px;padding:2px"></label>
+          <label class="f" style="max-width:120px">Color de acento<input type="color" name="color2" value="${esc(S.mk.color2 || '#10b981')}" style="height:40px;padding:2px"></label>
+          ${(prin || hs.length) ? '<label class="row small" style="flex-basis:100%"><input type="checkbox" name="todos" checked> Aplicar a todos los accesos de la empresa</label>' : ''}
+          <div style="flex-basis:100%"><button class="btn primary">Guardar logo y nombre</button>${S.logoNuevo !== undefined ? ' <span class="small" style="color:var(--warn)">Hay cambios sin guardar</span>' : ''}</div>
+        </form></div>`; })() : ''}
       <div class="card"><h2>Cuentas del panel</h2>
         ${!d ? '<p class="muted">Cargando…</p>' : `<div class="tw"><table><thead><tr><th>Correo</th><th>Nombre</th><th>Rol</th><th>Último acceso</th><th></th></tr></thead><tbody>
           ${d.cuentas.map(c => `<tr><td>${esc(c.email)}</td><td>${esc(c.nombre)}</td><td>${c.rol === 'admin' ? 'Administrador' : 'Encargado'}</td><td class="small">${esc(c.ultimo_acceso || 'Nunca')}${c.activo ? '' : ' · desactivada'}</td>
@@ -353,6 +381,7 @@ Cualquier duda, aquí estoy.`;
           await op('empresa_estado', { empresa_id: e.id, estado: 'suspendida', motivo }); toast('Servicio suspendido'); await cargar(); cargarDet(e.id); break;
         }
         case 'reactivar': await op('empresa_estado', { empresa_id: e.id, estado: 'activa' }); toast('Servicio reactivado'); await cargar(); cargarDet(e.id); break;
+        case 'quitarLogo': S.logoNuevo = ''; render(); break;
         case 'reset': {
           if (!confirm(`¿Generar una contraseña nueva para ${b.dataset.email}?\nLa anterior dejará de funcionar.`)) return;
           const r = await op('empresa_reset', { empresa_id: e.id, email: b.dataset.email });
@@ -364,8 +393,13 @@ Cualquier duda, aquí estoy.`;
   app.addEventListener('input', ev => {
     if (ev.target.id === 'buscar') { S.filtro = ev.target.value; render(); }
   });
-  app.addEventListener('change', ev => {
+  app.addEventListener('change', async ev => {
     const t = ev.target;
+    if (t.id === 'logoFile' && t.files && t.files[0]) {
+      if (t.files[0].size > 8e6) return toast('La imagen es muy grande (máximo 8 MB)');
+      try { S.logoNuevo = await reducirImagen(t.files[0]); render(); } catch (x) { toast(x.message); }
+      return;
+    }
     if (t.id === 'plan_id') { const p = planDe(+t.value); const m = document.getElementById('monto'); if (p && m) m.value = p.precio_anual; }
     if (t.id === 'ren_plan') { const p = planDe(+t.value); const m = document.getElementById('ren_monto'); if (p && m) m.value = p.precio_renovacion; }
   });
@@ -394,6 +428,11 @@ Cualquier duda, aquí estoy.`;
       }
       if (f.id === 'fPlan') {
         await op('empresa_plan', { empresa_id: e.id, plan_id: +fd.cp_plan, monto: fd.monto, nota: fd.nota }); toast('Plan actualizado');
+      }
+      if (f.id === 'fMarca') {
+        const datos = { empresa_id: e.id, nombre_visible: fd.nombre_visible, color1: fd.color1, color2: fd.color2, todos: !!fd.todos || !(prin_de(e) || hijos_de(e)) };
+        if (S.logoNuevo !== undefined) datos.logo = S.logoNuevo;
+        await op('empresa_marca', datos); toast('Logo y nombre guardados');
       }
       if (f.id === 'fEditar') { await op('empresa_editar', { empresa_id: e.id, ...fd }); toast('Datos guardados'); }
       if (f.id === 'fAcceso') {

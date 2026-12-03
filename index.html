@@ -450,7 +450,8 @@
     return { dias, t };
   }
   const maestrosDePeriodo = (p, pid) => { const r = periodRange(p); const f = pid === undefined ? S.patronFiltro : pid; return maestrosList().filter(m => (!m.baja || m.baja >= r.ini) && m.alta <= r.fin && (!f || m.patron_id === f)); };
-  const pendientes = () => D().dispositivos.filter(d => !d.maestro_id);
+  const pendientes = () => D().dispositivos.filter(d => !d.maestro_id).concat((D().pendientes_grupo || []).map(d => ({ ...d, ext: true })));
+  const opAsignar = (dId, mid) => { const d = pendientes().find(x => x.id === dId); return d && d.ext ? ['dispositivo_traer', { area_slug: d.area_slug, dispositivo_id: dId, maestro_id: mid }] : ['dispositivo_asignar', { dispositivo_id: dId, maestro_id: mid }]; };
 
   // ---------- render ----------
   function render() {
@@ -568,7 +569,6 @@
             <li>Toque el enlace que aparece en la pantalla.</li>
             <li>Cuando el celular pregunte, toque <b>“Permitir”</b> para compartir su ubicación.</li>
             <li>Toque el botón <b>“Registrar”</b>.</li>
-            ${D().suscripcion && D().suscripcion.accesos > 1 ? `<li>Si le pregunta en qué área trabaja, que elija <b>${esc(D().suscripcion.acceso || marca().empresa)}</b>.</li>` : ''}
             <li>Le aparecerá un <b>código de 4 caracteres</b> en grande (por ejemplo <b>K7P2</b>). Que te lo muestre.</li>
           </ol>
           <p class="muted small">No necesita descargar ninguna app ni escribir nada. Enlace directo: <a href="${esc(QR_URL)}" target="_blank" rel="noopener">${esc(QR_URL)}</a></p>
@@ -637,11 +637,11 @@
     const ps = pendientes(); if (!ps.length) return '';
     const ms = maestrosList(false);
     return `<div class="card" style="border-color:var(--accent)"><h2>Celulares por registrar (${ps.length})</h2>
-      <p class="muted small" style="margin-top:-6px">El trabajador escaneó el QR por primera vez y su celular muestra un código. Pregúntale su código y asígnalo a su nombre. Su primer escaneo de ese día cuenta como entrada.</p>
+      <p class="muted small" style="margin-top:-6px">El trabajador escaneó el QR por primera vez y su celular muestra un código. Pregúntale su código y asígnalo a su nombre. Su primer escaneo de ese día cuenta como entrada.${D().suscripcion && D().suscripcion.accesos > 1 ? ' Aquí aparecen los celulares nuevos de <b>todas las áreas</b> de la empresa: asigna solo los de tus trabajadores; al asignarlo, desaparece de las demás áreas.' : ''}</p>
       <div class="tw"><table><thead><tr><th>Código</th><th>Celular</th><th>Primer escaneo</th><th>Asignar a</th><th></th></tr></thead><tbody>
       ${ps.map(d => `<tr><td><b style="font-size:20px;letter-spacing:2px">${esc(d.codigo)}</b></td><td class="small">${esc(device(d.ua))}</td><td class="small">${esc(fmtTs(d.creado))}</td>
         <td><select data-asig="${esc(d.id)}"><option value="">Elige trabajador…</option>${ms.map(m => `<option value="${esc(m.id)}" ${S.asignar[d.id] === m.id ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('')}</select></td>
-        <td style="white-space:nowrap"><button class="btn sm primary" data-act="asignar" data-id="${esc(d.id)}" ${S.busy ? 'disabled' : ''}>Asignar</button> <button class="btn sm link" data-act="descartar" data-id="${esc(d.id)}">Descartar</button></td></tr>`).join('')}
+        <td style="white-space:nowrap"><button class="btn sm primary" data-act="asignar" data-id="${esc(d.id)}" ${S.busy ? 'disabled' : ''}>Asignar</button> ${d.ext ? '' : `<button class="btn sm link" data-act="descartar" data-id="${esc(d.id)}">Descartar</button>`}</td></tr>`).join('')}
       </tbody></table></div></div>`;
   }
 
@@ -1240,7 +1240,7 @@
         break;
       case 'ntPaso': if (S.nt) { S.nt.paso = +b.dataset.v; if (S.nt.paso === 3) cargar(true); render(); } break;
       case 'ntOtro': S.nt = { paso: 1, mid: null }; render(); window.scrollTo(0, 0); break;
-      case 'ntAsignar': if (S.nt && S.nt.mid) { const m = maestroById(S.nt.mid); if (await op('dispositivo_asignar', { dispositivo_id: id, maestro_id: S.nt.mid }, `Celular asignado a ${m ? m.nombre : 'el trabajador'}`)) { S.nt.paso = 4; render(); } } break;
+      case 'ntAsignar': if (S.nt && S.nt.mid) { const m = maestroById(S.nt.mid); if (await op(...opAsignar(id, S.nt.mid), `Celular asignado a ${m ? m.nombre : 'el trabajador'}`)) { S.nt.paso = 4; render(); } } break;
       case 'supAbrir': S.sup = { mid: '', motivo: '', geo: true }; render(); break;
       case 'supCerrar': S.sup = null; render(); break;
       case 'supMotivo': if (S.sup) { S.sup.motivo = b.dataset.v; render(); } break;
@@ -1277,7 +1277,7 @@
       case 'qrpng': await descargarCartel(); break;
       case 'asignar': {
         const mid = S.asignar[id]; if (!mid) { toast('Elige a qué trabajador pertenece el celular'); break; }
-        const m = maestroById(mid); await op('dispositivo_asignar', { dispositivo_id: id, maestro_id: mid }, `Celular asignado a ${m ? m.nombre : 'el trabajador'}`); break;
+        const m = maestroById(mid); await op(...opAsignar(id, mid), `Celular asignado a ${m ? m.nombre : 'el trabajador'}`); break;
       }
       case 'descartar': await op('dispositivo_quitar', { id }, 'Código descartado'); break;
       case 'quitarCel': await op('dispositivo_quitar', { id }, 'Celular desactivado'); break;
